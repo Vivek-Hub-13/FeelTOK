@@ -21,6 +21,7 @@ const userSchema = new mongoose.Schema(
         },
         passwordHash: {
             type: String,
+            select: false,
             required: [true, "Password is required"]
         },
         bio: {
@@ -37,7 +38,7 @@ const userSchema = new mongoose.Schema(
         },
         role: {
             type: String,
-            enum: ["user", "super_admin"],
+            enum: ["user", "admin"],
             default: "user"
         },
         status: {

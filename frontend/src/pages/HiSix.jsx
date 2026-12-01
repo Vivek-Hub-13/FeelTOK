@@ -1,15 +1,20 @@
 import { useState, useEffect } from "react";
-import EmotionCharacter, { HI_SIX } from "../components/EmotionCharacter";
+import EmotionCharacter from "../components/EmotionCharacter";
+import { HI_SIX } from "../utils/emotionConstants";
 import { Check, Send } from "lucide-react";
 import * as emotionService from "../services/emotionService";
+import { toUiEmotionType } from "../utils/emotionUtils";
+import RecipientSearch from "../components/RecipientSearch";
 
 export default function HiSix() {
   const [selectedEmotion, setSelectedEmotion] = useState("love");
-  const [recipient, setRecipient] = useState("");
+  const [recipient, setRecipient] = useState(null);
   const [message, setMessage] = useState("");
   const [feedback, setFeedback] = useState(null);
+  const [saveError, setSaveError] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [history, setHistory] = useState([]);
+  const [historyError, setHistoryError] = useState("");
   const [isLoadingHistory, setIsLoadingHistory] = useState(true);
 
   const currentEmotion = HI_SIX.find((x) => x.id === selectedEmotion) || HI_SIX[0];
@@ -24,6 +29,7 @@ export default function HiSix() {
         }
       } catch (err) {
         console.error("Failed to load emotions:", err);
+        setHistoryError("Unable to load your activity history.");
       } finally {
         setIsLoadingHistory(false);
       }
@@ -34,26 +40,39 @@ export default function HiSix() {
 
   const handleSend = async (e) => {
     e.preventDefault();
+    if (isSending) return;
+    if (!recipient) {
+      setSaveError("Select a registered recipient before sending.");
+      return;
+    }
     if (!message.trim()) return;
 
+    setFeedback(null);
+    setSaveError("");
     setIsSending(true);
     try {
       const data = await emotionService.createEmotion({
         emotionType: selectedEmotion,
-        recipientName: recipient.trim() || "Circle Member",
-        message: message.trim(),
-        activityDate: new Date()
+        recipientId: recipient._id,
+        message: message.trim()
       });
 
       if (data?.emotion) {
-        setHistory([data.emotion, ...history]);
-        setFeedback(`Saved and sent ${currentEmotion.label}!`);
+        setHistory((previous) => [data.emotion, ...previous].sort((a, b) => new Date(b.activityDate) - new Date(a.activityDate)));
+        setHistoryError("");
+        setFeedback(`Sent ${currentEmotion.label} to ${data.emotion.recipientName}!`);
         setMessage("");
-        setRecipient("");
+        setRecipient(null);
         setTimeout(() => setFeedback(null), 3000);
+        try {
+          const refreshed = await emotionService.getMyEmotions();
+          setHistory(refreshed.emotions);
+        } catch {
+          setHistoryError("Emotion sent, but activity history could not be refreshed. Please reload the page.");
+        }
       }
     } catch (err) {
-      setFeedback("Failed to save emotion. Please try again.");
+      setSaveError(err.message || "Failed to send emotion. Please try again.");
     } finally {
       setIsSending(false);
     }
@@ -81,7 +100,7 @@ export default function HiSix() {
             Say more with a feeling.
           </h2>
           <p className="text-xs text-[#780000]/80 mt-1 max-w-md leading-relaxed">
-            Sometimes a little gesture means everything. Choose one of the Hi Six emotions to let your circle know you care.
+            Sometimes a little gesture means everything. Choose one of the Hi Six emotions to send a meaningful gesture.
           </p>
         </div>
         <div className="hidden sm:flex items-center -space-x-4 pr-4">
@@ -91,11 +110,12 @@ export default function HiSix() {
       </div>
 
       {feedback && (
-        <div className="p-4 bg-[#F0D5B2] border border-[#780000]/30 text-[#780000] text-sm rounded-[12px] flex items-center gap-2 font-semibold">
+        <div role="status" className="p-4 bg-[#F0D5B2] border border-[#780000]/30 text-[#780000] text-sm rounded-[12px] flex items-center gap-2 font-semibold">
           <Check size={18} />
           <span>{feedback}</span>
         </div>
       )}
+      {saveError && <p role="alert" className="p-4 bg-[#F0D5B2] border border-[#780000]/30 text-[#780000] text-sm rounded-[12px]">{saveError}</p>}
 
       {/* Main Grid: Emotion Picker (Left) & Composer (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -109,6 +129,7 @@ export default function HiSix() {
                 <button
                   key={item.id}
                   type="button"
+                  disabled={isSending}
                   onClick={() => setSelectedEmotion(item.id)}
                   className={`p-4 rounded-[16px] border text-center flex flex-col items-center justify-center transition-all ${
                     isSelected
@@ -133,26 +154,18 @@ export default function HiSix() {
           <form onSubmit={handleSend} className="space-y-4">
             <h3 className="text-base font-bold text-[#780000]">Make it personal.</h3>
 
-            <div>
-              <label className="block text-xs font-semibold text-[#780000] mb-1">
-                Recipient name or label:
-              </label>
-              <input
-                type="text"
-                value={recipient}
-                onChange={(e) => setRecipient(e.target.value)}
-                placeholder="e.g. Alex, Mom, or Study Circle"
-                className="w-full h-[46px] px-3 bg-[#FBF2E1] text-[#780000] border border-[#780000]/30 rounded-[10px] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#780000] placeholder:text-[#780000]/40"
-              />
-            </div>
+            <RecipientSearch value={recipient} onChange={setRecipient} disabled={isSending} />
 
             <div>
-              <label className="block text-xs font-semibold text-[#780000] mb-1">
+              <label htmlFor="emotion-message" className="block text-xs font-semibold text-[#780000] mb-1">
                 Message:
               </label>
               <textarea
+                id="emotion-message"
+                maxLength={1000}
                 rows={3}
                 required
+                disabled={isSending}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder={currentEmotion.message}
@@ -162,10 +175,10 @@ export default function HiSix() {
 
             <button
               type="submit"
-              disabled={isSending}
+              disabled={isSending || !recipient || !message.trim()}
               className="w-full h-[48px] bg-[#780000] hover:bg-[#5f0000] text-[#FBF2E1] font-semibold text-xs rounded-[10px] flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
             >
-              {isSending ? "Recording gesture..." : `Record ${currentEmotion.label}`}
+              {isSending ? "Sending..." : `Send ${currentEmotion.label}`}
               <Send size={14} />
             </button>
           </form>
@@ -177,19 +190,22 @@ export default function HiSix() {
         <h3 className="text-base font-bold text-[#780000]">Your recorded activities</h3>
         {isLoadingHistory ? (
           <p className="text-xs text-[#780000]/60">Loading activities...</p>
+        ) : historyError ? (
+          <p role="alert" className="text-xs text-[#780000]">{historyError}</p>
         ) : history.length === 0 ? (
           <div className="p-8 bg-white rounded-[16px] border border-[#780000]/15 text-center">
             <p className="text-sm font-semibold text-[#780000]">No activities recorded yet.</p>
             <p className="text-xs text-[#780000]/60 mt-1">
-              Select an emotion above and record your first connection!
+              Select an emotion and recipient above to send your first Hi Six!
             </p>
           </div>
         ) : (
           <div className="space-y-2">
             {history.map((row) => {
-              const normalizedKey = row.emotionType === "thank_you" ? "thank-you" : row.emotionType;
+              const normalizedKey = toUiEmotionType(row.emotionType);
               const eDef = HI_SIX.find((x) => x.id === normalizedKey) || HI_SIX[0];
-              const dateStr = new Date(row.createdAt || row.activityDate).toLocaleDateString(undefined, {
+              const dateStr = new Date(row.activityDate).toLocaleString(undefined, {
+                year: "numeric",
                 month: "short",
                 day: "numeric",
                 hour: "2-digit",
@@ -212,12 +228,12 @@ export default function HiSix() {
                       <p className="text-xs font-bold text-[#780000]">
                         {eDef.label} {row.recipientName && <span>· <span className="font-medium text-[#780000]/80">{row.recipientName}</span></span>}
                       </p>
-                      <p className="text-[11px] text-[#780000]/80 mt-0.5">{row.message}</p>
+                      <p className="text-[11px] text-[#780000]/80 mt-0.5 whitespace-pre-wrap break-words">{row.message}</p>
                       <p className="text-[10px] text-[#780000]/50 mt-0.5">{dateStr}</p>
                     </div>
                   </div>
                   <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#F3D4AB] text-[#780000]">
-                    Recorded
+                    {row.recipientId ? "Sent" : "Recorded"}
                   </span>
                 </div>
               );

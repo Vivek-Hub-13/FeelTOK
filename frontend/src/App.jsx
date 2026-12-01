@@ -1,18 +1,17 @@
 import { Routes, Route, Navigate } from "react-router-dom";
-import { AuthProvider } from "./context/AuthContext";
+import { AuthProvider } from "./context/AuthContext.jsx";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AppShell from "./components/AppShell";
 
 // Auth Pages (5 screens)
 import Login from "./pages/Login";
-import Invitation from "./pages/Invitation";
 import Register from "./pages/Register";
+import Invitation from "./pages/Invitation";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 
 // Authenticated Application Screens
 import Dashboard from "./pages/Dashboard";
-import HiSix from "./pages/HiSix";
 import EmotionsIndex from "./pages/EmotionsIndex";
 import CalendarPage from "./pages/Calendar";
 import Groups from "./pages/Groups";
@@ -21,7 +20,6 @@ import Messages from "./pages/Messages";
 import Profile from "./pages/Profile";
 import Invitations from "./pages/Invitations";
 import Notifications from "./pages/Notifications";
-import Settings from "./pages/Settings";
 
 export default function App() {
   return (
@@ -37,11 +35,11 @@ export default function App() {
         {/* Authenticated Application Shell */}
         <Route element={<ProtectedRoute />}>
           <Route element={<AppShell />}>
-            {/* Existing Dashboard explicitly preserved */}
+            {/* Hi Six is the dashboard experience. */}
             <Route path="/dashboard" element={<Dashboard />} />
 
             {/* Feature Pages */}
-            <Route path="/hi-six" element={<HiSix />} />
+            <Route path="/hi-six" element={<Navigate to="/dashboard" replace />} />
             <Route path="/emotions-index" element={<EmotionsIndex />} />
             <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/groups" element={<Groups />} />
@@ -50,7 +48,6 @@ export default function App() {
             <Route path="/profile" element={<Profile />} />
             <Route path="/invitations" element={<Invitations />} />
             <Route path="/notifications" element={<Notifications />} />
-            <Route path="/settings" element={<Settings />} />
           </Route>
         </Route>
 

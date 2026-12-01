@@ -4,6 +4,8 @@ node_modules/
 
 # Environment variables & secrets
 .env
+.env.*
+!.env.example
 .env.local
 .env.*.local
 */.env
@@ -25,3 +27,26 @@ yarn-error.log*
 Thumbs.db
 .vscode/
 .idea/
+
+# Test output, temporary files and caches
+coverage/
+.cache/
+.eslintcache
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+
+# Local credentials and database exports
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.bson
+*.dump
+*.archive
+dumps/
+db-dumps/
+backups/

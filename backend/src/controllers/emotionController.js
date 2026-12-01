@@ -1,80 +1,105 @@
 import Emotion from "../models/Emotion.js";
+import User from "../models/User.js";
+import Notification from "../models/Notification.js";
+import mongoose from "mongoose";
+import { deliverNotifications } from "../services/notificationService.js";
+
+const validationError = (res, message) => res.status(400).json({
+    error: { code: "VALIDATION_ERROR", message }
+});
+const serverError = (res, message) => res.status(500).json({
+    error: { code: "SERVER_ERROR", message }
+});
+const emotionTypes = Emotion.schema.path("emotionType").enumValues;
 
 export const createEmotion = async (req, res) => {
+    const input = req.body;
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+        return validationError(res, "Provide an emotion and a message.");
+    }
+    const { emotionType, recipientId, message } = input;
+    if (Object.keys(input).some((key) => !["emotionType", "recipientId", "message"].includes(key))) {
+        return validationError(res, "Only emotion type, recipient ID, and message can be provided.");
+    }
+    const normalizedType = emotionType === "thank-you" ? "thank_you" : emotionType;
+    if (typeof normalizedType !== "string" || !emotionTypes.includes(normalizedType)) {
+        return validationError(res, "Choose one of the six Hi Six emotions.");
+    }
+    if (typeof message !== "string" || !message.trim() || message.trim().length > 1000) {
+        return validationError(res, "Message must contain 1 to 1000 characters.");
+    }
+    if (typeof recipientId !== "string" || !mongoose.isObjectIdOrHexString(recipientId)) {
+        return validationError(res, "Select a registered recipient.");
+    }
+    if (req.user._id.equals(recipientId)) {
+        return validationError(res, "Choose another user as the recipient.");
+    }
     try {
-        const { emotionType, recipientName, message, activityDate } = req.body;
-        if (!emotionType || !message) {
-            return res.status(400).json({
-                error: {
-                    code: "VALIDATION_ERROR",
-                    message: "Emotion type and message are required."
-                }
-            });
-        }
-
-        // Normalize thank-you to thank_you for mongo schema validation
-        const normalizedType = emotionType === "thank-you" ? "thank_you" : emotionType;
-
+        const recipient = await User.findOne({ _id: recipientId, status: "active", role: { $in: ["user", "admin"] } })
+            .select("name displayName").lean();
+        if (!recipient) return validationError(res, "This recipient is no longer available. Select another user.");
         const emotion = await Emotion.create({
-            userId: req.session.userId,
-            emotionType: normalizedType,
-            recipientName: recipientName || null,
-            message: message.trim(),
-            activityDate: activityDate ? new Date(activityDate) : new Date()
+            userId: req.user._id, emotionType: normalizedType,
+            recipientId: recipient._id, recipientName: recipient.displayName || recipient.name,
+            message: message.trim(), activityDate: new Date()
         });
-
-        res.status(201).json({
-            success: true,
-            emotion
-        });
+        const notificationId = new mongoose.Types.ObjectId();
+        try {
+            const label = normalizedType === "thank_you" ? "Thank You" : normalizedType[0].toUpperCase() + normalizedType.slice(1);
+            await Notification.create({
+                _id: notificationId,
+                userId: recipient._id, actorId: req.user._id, type: "emotion_received",
+                title: `${req.user.displayName || req.user.name} sent you ${label}`,
+                body: emotion.message, referenceType: "emotion", referenceId: emotion._id, isRead: false
+            });
+        } catch (error) {
+            // Compensate for a rejected notification write on local standalone MongoDB.
+            await Notification.deleteOne({ _id: notificationId, referenceId: emotion._id });
+            await Emotion.deleteOne({ _id: emotion._id, userId: req.user._id });
+            throw new Error("Notification creation failed.", { cause: error });
+        }
+        await deliverNotifications(req.app, { _id: notificationId });
+        return res.status(201).json({ success: true, emotion });
     } catch (error) {
-        console.error("Create emotion error:", error);
-        res.status(500).json({
-            error: {
-                code: "SERVER_ERROR",
-                message: error.message || "Failed to record emotion."
-            }
-        });
+        if (error.name === "ValidationError") return validationError(res, "Invalid emotion activity.");
+        return serverError(res, "Failed to send emotion. Please try again.");
     }
 };
 
 export const getMyEmotions = async (req, res) => {
+    const filter = { userId: req.user._id };
+    const { start, end } = req.query;
+    if (start !== undefined || end !== undefined) {
+        const validDate = (value) => typeof value === "string" &&
+            /^\d{4}-\d{2}-\d{2}T/.test(value) && Number.isFinite(Date.parse(value));
+        if (!validDate(start) || !validDate(end) || Date.parse(start) >= Date.parse(end)) {
+            return validationError(res, "Provide valid start and end timestamps, with start before end.");
+        }
+        // The client converts local month boundaries to UTC, including DST.
+        filter.activityDate = { $gte: new Date(start), $lt: new Date(end) };
+    }
     try {
-        const emotions = await Emotion.find({ userId: req.session.userId })
-            .sort({ createdAt: -1 })
-            .limit(50);
-
-        res.status(200).json({
-            success: true,
-            emotions
-        });
-    } catch (error) {
-        res.status(500).json({
-            error: {
-                code: "SERVER_ERROR",
-                message: "Failed to fetch activities."
-            }
-        });
+        const emotions = await Emotion.find(filter).sort({ activityDate: -1, _id: -1 }).lean();
+        return res.json({ success: true, emotions });
+    } catch {
+        return serverError(res, "Failed to fetch activities.");
     }
 };
 
 export const getEmotionStats = async (req, res) => {
     try {
-        const stats = await Emotion.aggregate([
-            { $match: { userId: new (req.session.userId.constructor)(req.session.userId) } },
+        const counts = await Emotion.aggregate([
+            { $match: { userId: req.user._id } },
             { $group: { _id: "$emotionType", count: { $sum: 1 } } }
         ]);
-
-        res.status(200).json({
-            success: true,
-            stats
+        const byType = new Map(counts.map((row) => [row._id, row.count]));
+        const stats = emotionTypes.map((type) => ({ _id: type, count: byType.get(type) || 0 }));
+        return res.json({
+            success: true, stats,
+            totalCount: stats.reduce((total, row) => total + row.count, 0),
+            activeCategoryCount: stats.filter((row) => row.count > 0).length
         });
-    } catch (error) {
-        res.status(500).json({
-            error: {
-                code: "SERVER_ERROR",
-                message: "Failed to aggregate emotion statistics."
-            }
-        });
+    } catch {
+        return serverError(res, "Failed to aggregate emotion statistics.");
     }
 };

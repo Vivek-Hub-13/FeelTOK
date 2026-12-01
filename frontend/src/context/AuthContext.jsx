@@ -1,13 +1,14 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import * as authService from "../services/authService";
+import * as userService from "../services/userService";
 
-const AuthContext = createContext(null);
+import { AuthContext } from "./useAuth";
 
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
 
-    // Check user session on initial load
+    // Restore user identity through the HTTP-only JWT cookie on refresh.
     useEffect(() => {
         const verifyAuth = async () => {
             try {
@@ -15,7 +16,7 @@ export const AuthProvider = ({ children }) => {
                 if (data?.user) {
                     setUser(data.user);
                 }
-            } catch (err) {
+            } catch {
                 // User is not signed in
                 setUser(null);
             } finally {
@@ -24,6 +25,12 @@ export const AuthProvider = ({ children }) => {
         };
 
         verifyAuth();
+    }, []);
+
+    useEffect(() => {
+        const clearUser = () => setUser(null);
+        window.addEventListener("feeltok:unauthorized", clearUser);
+        return () => window.removeEventListener("feeltok:unauthorized", clearUser);
     }, []);
 
     const login = async (credentials) => {
@@ -40,25 +47,25 @@ export const AuthProvider = ({ children }) => {
         return data.user;
     };
 
+    const updateProfile = async (profile) => {
+        const data = await userService.updateProfile(profile);
+        setUser(data.user);
+        return data.user;
+    };
+
     const logout = async () => {
         try {
             await authService.logout();
-        } finally {
             setUser(null);
+        } catch (error) {
+            if (error.status === 401) setUser(null);
+            else throw error;
         }
     };
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+        <AuthContext.Provider value={{ user, loading, login, register, logout, updateProfile }}>
             {children}
         </AuthContext.Provider>
     );
-};
-
-export const useAuth = () => {
-    const context = useContext(AuthContext);
-    if (!context) {
-        throw new Error("useAuth must be used within an AuthProvider");
-    }
-    return context;
 };

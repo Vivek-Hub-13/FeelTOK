@@ -1,0 +1,10 @@
+import { Router } from "express";
+import { requireAuth } from "../middleware/authMiddleware.js";
+import { getGroups, createGroup, getMessages, postMessage } from "../controllers/groupController.js";
+const router = Router();
+router.use(requireAuth);
+router.get("/", getGroups);
+router.post("/", createGroup);
+router.get("/:id/messages", getMessages);
+router.post("/:id/messages", postMessage);
+export default router;

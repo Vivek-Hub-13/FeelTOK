@@ -1,13 +1,14 @@
 import { useState, useEffect } from "react";
-import EmotionCharacter, { HI_SIX } from "../components/EmotionCharacter";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import EmotionCharacter from "../components/EmotionCharacter";
+import { HI_SIX } from "../utils/emotionConstants";
 import * as emotionService from "../services/emotionService";
+import { groupActivitiesByLocalDay, localMonthRange, toUiEmotionType } from "../utils/emotionUtils";
 
 export default function CalendarPage() {
   const [selectedDay, setSelectedDay] = useState(new Date().getDate());
-  const [reflectionNote, setReflectionNote] = useState("");
-  const [savedFeedback, setSavedFeedback] = useState(false);
   const [activitiesMap, setActivitiesMap] = useState({});
+  const [loadError, setLoadError] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
 
   const now = new Date();
   const currentYear = now.getFullYear();
@@ -20,33 +21,27 @@ export default function CalendarPage() {
   useEffect(() => {
     const fetchActivities = async () => {
       try {
-        const data = await emotionService.getMyEmotions();
+        const data = await emotionService.getMyEmotions(localMonthRange(currentYear, currentMonth));
         if (data?.emotions) {
-          const map = {};
-          data.emotions.forEach((e) => {
-            const d = new Date(e.activityDate || e.createdAt);
-            if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
-              const dayNum = d.getDate();
-              map[dayNum] = e.emotionType === "thank_you" ? "thank-you" : e.emotionType;
-            }
-          });
-          setActivitiesMap(map);
+          setActivitiesMap(groupActivitiesByLocalDay(data.emotions, currentYear, currentMonth));
         }
       } catch (err) {
         console.error("Failed to fetch calendar activities:", err);
+        setLoadError("Unable to load your recorded activities. Please try again later.");
+      } finally {
+        setIsLoading(false);
       }
     };
 
     fetchActivities();
   }, [currentMonth, currentYear]);
 
-  const handleSaveReflection = (e) => {
-    e.preventDefault();
-    setSavedFeedback(true);
-    setTimeout(() => setSavedFeedback(false), 2500);
-  };
-
   const activeDaysCount = Object.keys(activitiesMap).length;
+  const selectedActivities = activitiesMap[selectedDay] || [];
+
+  if (isLoading || loadError) {
+    return <div className="space-y-6"><h1 className="text-3xl font-extrabold text-[#780000]">Happiness Calendar</h1><p role={loadError ? "alert" : "status"} className="text-sm text-[#780000]">{loadError || "Loading your recorded activities..."}</p></div>;
+  }
 
   return (
     <div className="space-y-8">
@@ -91,20 +86,13 @@ export default function CalendarPage() {
         </div>
       </div>
 
-      {/* Calendar & Reflection Detail */}
+      {/* Calendar and activity details */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Calendar Grid (7 cols) */}
         <div className="lg:col-span-8 p-6 bg-white rounded-[20px] border border-[#780000]/15 space-y-4">
           <div className="flex items-center justify-between pb-2 border-b border-[#780000]/10">
             <h2 className="text-base font-extrabold text-[#780000]">{monthName} {currentYear}</h2>
-            <div className="flex items-center gap-1">
-              <button className="p-1 rounded hover:bg-[#F0D5B2] text-[#780000]" aria-label="Previous month">
-                <ChevronLeft size={18} />
-              </button>
-              <button className="p-1 rounded hover:bg-[#F0D5B2] text-[#780000]" aria-label="Next month">
-                <ChevronRight size={18} />
-              </button>
-            </div>
+
           </div>
 
           <div className="grid grid-cols-7 gap-2 text-center text-xs font-bold text-[#780000]/60 pb-2">
@@ -126,13 +114,19 @@ export default function CalendarPage() {
             {/* Days of month */}
             {Array.from({ length: daysInMonth }).map((_, i) => {
               const day = i + 1;
-              const hasActivity = activitiesMap[day];
+              const activities = activitiesMap[day] || [];
+              const hasActivity = activities.length > 0;
+              const emotions = [...new Set(activities.map((activity) => toUiEmotionType(activity.emotionType)))];
               const isSelected = selectedDay === day;
+              const isToday = day === now.getDate();
 
               return (
                 <button
                   key={day}
                   type="button"
+                  aria-label={`${monthName} ${day}, ${currentYear}, ${activities.length} activities`}
+                  aria-pressed={isSelected}
+                  aria-current={isToday ? "date" : undefined}
                   onClick={() => setSelectedDay(day)}
                   className={`h-16 rounded-[12px] p-1 flex flex-col items-center justify-between border transition-all ${
                     isSelected
@@ -140,12 +134,16 @@ export default function CalendarPage() {
                       : hasActivity
                       ? "bg-[#F3D4AB]/50 border-[#780000]/20 hover:border-[#780000]"
                       : "bg-[#FBF2E1] border-transparent text-[#780000] hover:border-[#780000]/20"
-                  }`}
+                  } ${isToday ? "ring-2 ring-[#780000]/40" : ""}`}
                 >
                   <span className="text-[11px] font-bold">{day}</span>
                   {hasActivity && (
-                    <div className="mb-0.5">
-                      <EmotionCharacter id={hasActivity} size={22} inverted={isSelected} />
+                    <div className="mb-0.5 flex flex-wrap justify-center gap-0.5">
+                      {emotions.map((emotion) => (
+                        <span key={emotion} title={HI_SIX.find((item) => item.id === emotion)?.label}>
+                          <EmotionCharacter id={emotion} size={emotions.length > 1 ? 16 : 22} inverted={isSelected} />
+                        </span>
+                      ))}
                     </div>
                   )}
                 </button>
@@ -164,45 +162,34 @@ export default function CalendarPage() {
           </div>
         </div>
 
-        {/* Selected Day Reflection */}
+        {/* Selected day's recorded activities */}
         <div className="lg:col-span-4 p-6 bg-[#F3D4AB] rounded-[20px] border border-[#780000]/15 space-y-4">
           <h3 className="text-sm font-extrabold uppercase tracking-wider text-[#780000]">
             Day Details · {monthName} {selectedDay}, {currentYear}
           </h3>
 
-          <div className="p-3 bg-[#FBF2E1] rounded-[14px] border border-[#780000]/15 flex items-center gap-3">
-            <EmotionCharacter id={activitiesMap[selectedDay] || "love"} size={44} />
-            <div>
-              <p className="text-xs font-bold text-[#780000]">
-                {activitiesMap[selectedDay]
-                  ? `${activitiesMap[selectedDay].toUpperCase()} recorded`
-                  : "No recorded activity for this date"}
-              </p>
-              <p className="text-[11px] text-[#780000]/70">
-                {activitiesMap[selectedDay] ? "Intentional gesture logged" : "Select an active date or log a new gesture"}
-              </p>
+          {selectedActivities.length === 0 ? (
+            <div className="p-3 bg-[#FBF2E1] rounded-[14px] border border-[#780000]/15">
+              <p className="text-xs font-bold text-[#780000]">No recorded activity for this date</p>
+              <p className="text-[11px] text-[#780000]/70">Select an active date or log a new gesture</p>
             </div>
-          </div>
-
-          <form onSubmit={handleSaveReflection} className="space-y-3">
-            <label className="block text-xs font-bold text-[#780000]">
-              Personal reflection:
-            </label>
-            <textarea
-              rows={4}
-              value={reflectionNote}
-              onChange={(e) => setReflectionNote(e.target.value)}
-              placeholder="Reflect on your feelings today..."
-              className="w-full p-3 bg-[#FBF2E1] text-[#780000] border border-[#780000]/30 rounded-[10px] text-xs focus:outline-none focus:ring-2 focus:ring-[#780000] placeholder:text-[#780000]/40 resize-none font-medium"
-            ></textarea>
-
-            <button
-              type="submit"
-              className="w-full h-[40px] bg-[#780000] hover:bg-[#5f0000] text-[#FBF2E1] font-semibold text-xs rounded-[8px] transition-colors"
-            >
-              {savedFeedback ? "Reflection saved!" : "Save reflection"}
-            </button>
-          </form>
+          ) : selectedActivities.map((activity) => {
+            const type = toUiEmotionType(activity.emotionType);
+            const emotion = HI_SIX.find((item) => item.id === type);
+            return (
+              <div key={activity._id} className="p-3 bg-[#FBF2E1] rounded-[14px] border border-[#780000]/15 flex items-start gap-3">
+                <EmotionCharacter id={type} size={44} />
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[#780000]">{emotion?.label || activity.emotionType}</p>
+                  {activity.recipientName && <p className="text-[11px] text-[#780000]/70 break-words">{activity.recipientName}</p>}
+                  <p className="text-xs text-[#780000] whitespace-pre-wrap break-words mt-1">{activity.message}</p>
+                  <p className="text-[11px] text-[#780000]/70 mt-1">
+                    {new Date(activity.activityDate).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

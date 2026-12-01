@@ -1,9 +1,9 @@
-import React from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
+import NotificationProvider from "../context/NotificationProvider";
+import { useNotifications } from "../context/notificationContext";
 import {
   LayoutDashboard,
-  Heart,
   BarChart3,
   Calendar,
   Users2,
@@ -11,25 +11,31 @@ import {
   User,
   Ticket,
   Bell,
-  Settings,
   LogOut
 } from "lucide-react";
-import EmotionCharacter from "./EmotionCharacter";
 
 export default function AppShell() {
+  return <NotificationProvider><Shell /></NotificationProvider>;
+}
+
+function Shell() {
   const { user, logout } = useAuth();
+  const { unreadCount } = useNotifications();
   const location = useLocation();
   const navigate = useNavigate();
 
   const handleLogout = async () => {
-    await logout();
-    navigate("/login");
+    try {
+      await logout();
+      navigate("/login", { replace: true });
+    } catch (error) {
+      window.alert(error.message || "Could not log out. Please try again.");
+    }
   };
 
   const getPageTitle = () => {
     const path = location.pathname;
     if (path.startsWith("/dashboard")) return "Dashboard";
-    if (path.startsWith("/hi-six")) return "Hi Six";
     if (path.startsWith("/emotions-index")) return "Emotions Index";
     if (path.startsWith("/calendar")) return "Happiness Calendar";
     if (path.startsWith("/groups")) return "Circles";
@@ -37,13 +43,11 @@ export default function AppShell() {
     if (path.startsWith("/profile")) return "My Profile";
     if (path.startsWith("/invitations")) return "Invitations";
     if (path.startsWith("/notifications")) return "Notifications";
-    if (path.startsWith("/settings")) return "Settings";
     return "Home";
   };
 
   const workspaceNav = [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { to: "/hi-six", label: "Hi Six", icon: Heart },
     { to: "/emotions-index", label: "Emotions Index", icon: BarChart3 },
     { to: "/calendar", label: "Happiness Calendar", icon: Calendar },
     { to: "/groups", label: "Circles", icon: Users2 },
@@ -54,7 +58,6 @@ export default function AppShell() {
     { to: "/profile", label: "My profile", icon: User },
     { to: "/invitations", label: "Invitations", icon: Ticket },
     { to: "/notifications", label: "Notifications", icon: Bell },
-    { to: "/settings", label: "Settings", icon: Settings },
   ];
 
   return (
@@ -65,7 +68,7 @@ export default function AppShell() {
           {/* Brand Wordmark */}
           <Link to="/dashboard" className="flex items-center gap-2 px-3 py-3 mb-4">
             <span className="text-xl font-bold tracking-tight text-[#780000]">
-              <span className="text-[#F29AB7]">♥</span> feelTok.
+              <span className="text-[#F29AB7]">♥</span> FeelTok.
             </span>
           </Link>
 
@@ -126,28 +129,8 @@ export default function AppShell() {
           </div>
         </div>
 
-        {/* Bottom Sidebar: Invite Callout + User Footer */}
+        {/* User footer */}
         <div className="space-y-3 pt-4 border-t border-[#780000]/15">
-          {/* Cream Invite Card with Love & Thank you characters */}
-          <div className="p-3 bg-[#F3D4AB] rounded-[14px] border border-[#780000]/15 relative overflow-hidden">
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-[11px] font-bold text-[#780000]">Better together.</span>
-              <div className="flex -space-x-2">
-                <EmotionCharacter id="love" size={28} />
-                <EmotionCharacter id="thank-you" size={28} />
-              </div>
-            </div>
-            <p className="text-[10px] text-[#780000]/80 leading-tight mb-2">
-              Share feelings and cultivate your circle.
-            </p>
-            <Link
-              to="/invitations"
-              className="block w-full py-1 text-center bg-[#780000] text-[#FBF2E1] hover:bg-[#5f0000] text-[11px] font-bold rounded-[8px] transition-colors"
-            >
-              Invite a friend
-            </Link>
-          </div>
-
           {/* User Row */}
           <div className="flex items-center justify-between px-2 pt-1">
             <Link to="/profile" className="flex items-center gap-2.5 overflow-hidden">
@@ -188,9 +171,10 @@ export default function AppShell() {
               to="/notifications"
               className="relative p-2 text-[#780000] hover:bg-[#F3D4AB]/60 rounded-full transition-colors"
               title="Notifications"
+              aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}
             >
               <Bell size={18} />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#780000]"></span>
+              {unreadCount > 0 && <span aria-hidden="true" className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-[#780000] text-[#FBF2E1] text-[9px] font-bold flex items-center justify-center">{unreadCount > 99 ? "99+" : unreadCount}</span>}
             </Link>
 
             <Link to="/profile" className="flex items-center gap-2">

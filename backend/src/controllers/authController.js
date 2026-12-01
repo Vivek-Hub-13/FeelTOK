@@ -1,131 +1,42 @@
-import * as authService from "../services/authService.js";
-import User from "../models/User.js";
+﻿import * as authService from "../services/authService.js";
+import { AUTH_COOKIE, cookieOptions, setAuthCookie, publicUser } from "../config/auth.js";
 
-export const register = async (req, res, next) => {
+function authError(res, error) {
+    if (error.code === 11000) {
+        return res.status(409).json({ error: {
+            code: "EMAIL_ALREADY_EXISTS", message: "An account with this email already exists."
+        } });
+    }
+    const status = error.status || 500;
+    return res.status(status).json({ error: {
+        code: status === 500 ? "SERVER_ERROR" : error.code,
+        message: status === 500 ? "Authentication failed. Please try again." : error.message
+    } });
+}
+
+export async function register(req, res) {
     try {
-        const { email, password, displayName, invitationCode } = req.body;
+        const { email, password, displayName, invitationCode } = req.body || {};
         const user = await authService.registerUser({ email, password, displayName, invitationCode });
+        setAuthCookie(res, user);
+        return res.status(201).json({ success: true, user: publicUser(user) });
+    } catch (error) { return authError(res, error); }
+}
 
-        // Regenerate and establish session directly upon registration
-        req.session.regenerate((err) => {
-            if (err) {
-                return res.status(201).json({
-                    success: true,
-                    user,
-                    message: "User created, please log in."
-                });
-            }
-
-            req.session.userId = user._id.toString();
-            req.session.role = user.role;
-
-            return res.status(201).json({
-                success: true,
-                user
-            });
-        });
-    } catch (error) {
-        if (error.code === 11000) {
-            return res.status(409).json({
-                error: {
-                    code: "EMAIL_ALREADY_EXISTS",
-                    message: "An account with this email already exists."
-                }
-            });
-        }
-        res.status(error.status || 500).json({
-            error: {
-                code: error.code || "SERVER_ERROR",
-                message: error.message || "Registration failed."
-            }
-        });
-    }
-};
-
-export const login = async (req, res, next) => {
+export async function login(req, res) {
     try {
-        const { email, password } = req.body;
+        const { email, password } = req.body || {};
         const user = await authService.loginUser({ email, password });
+        setAuthCookie(res, user);
+        return res.json({ success: true, user: publicUser(user) });
+    } catch (error) { return authError(res, error); }
+}
 
-        // Regenerate session to prevent fixation attacks
-        req.session.regenerate((err) => {
-            if (err) {
-                return res.status(500).json({
-                    error: {
-                        code: "SESSION_ERROR",
-                        message: "Failed to establish secure session."
-                    }
-                });
-            }
+export function logout(req, res) {
+    res.clearCookie(AUTH_COOKIE, cookieOptions());
+    return res.status(204).send();
+}
 
-            req.session.userId = user._id.toString();
-            req.session.role = user.role;
-
-            res.status(200).json({
-                success: true,
-                user
-            });
-        });
-    } catch (error) {
-        res.status(error.status || 500).json({
-            error: {
-                code: error.code || "SERVER_ERROR",
-                message: error.message || "Login failed."
-            }
-        });
-    }
-};
-
-export const logout = (req, res) => {
-    if (!req.session) {
-        return res.status(204).send();
-    }
-
-    req.session.destroy((err) => {
-        if (err) {
-            return res.status(500).json({
-                error: {
-                    code: "LOGOUT_FAILED",
-                    message: "Could not log out session."
-                }
-            });
-        }
-        res.clearCookie(process.env.SESSION_NAME || "feeltok.sid");
-        return res.status(204).send();
-    });
-};
-
-export const me = async (req, res) => {
-    try {
-        if (!req.session || !req.session.userId) {
-            return res.status(401).json({
-                error: {
-                    code: "UNAUTHORIZED",
-                    message: "Not authenticated"
-                }
-            });
-        }
-
-        const user = await User.findById(req.session.userId);
-        if (!user || (user.status && user.status !== "active")) {
-            return res.status(401).json({
-                error: {
-                    code: "UNAUTHORIZED",
-                    message: "User account no longer valid"
-                }
-            });
-        }
-
-        res.status(200).json({
-            success: true,
-            user
-        });
-    } catch (error) {
-        res.status(500).json({
-            error: {
-                code: "SERVER_ERROR",
-                message: "Failed to fetch user session profile."
-            }
-        });
-    }
-};
+export function me(req, res) {
+    return res.json({ success: true, user: publicUser(req.user) });
+}

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { Eye, EyeOff, ArrowRight } from "lucide-react";
 import AuthLayout from "../components/AuthLayout";
 
@@ -8,7 +8,6 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -92,15 +91,6 @@ export default function Login() {
           </div>
 
           <div className="flex items-center justify-between text-xs text-[#780000]">
-            <label className="flex items-center gap-2 cursor-pointer font-medium">
-              <input
-                type="checkbox"
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-                className="rounded accent-[#780000]"
-              />
-              <span>Remember me</span>
-            </label>
             <Link
               to="/forgot-password"
               className="font-semibold underline hover:opacity-80"
@@ -125,13 +115,13 @@ export default function Login() {
             New to FeelTok?
           </p>
           <p className="text-xs text-[#780000] opacity-80 leading-relaxed">
-            Join your friends through a personal invitation. FeelTok is an invitation-only community.
+            Join FeelTok with a valid invitation code from an existing member.
           </p>
           <Link
             to="/invitation"
             className="inline-flex items-center justify-center w-full h-[40px] bg-[#FBF2E1] border border-[#780000] text-[#780000] hover:bg-[#780000] hover:text-[#FBF2E1] text-xs font-bold rounded-[8px] transition-colors mt-2"
           >
-            I have an invitation
+            Register using Invitation Code
           </Link>
         </div>
       </div>

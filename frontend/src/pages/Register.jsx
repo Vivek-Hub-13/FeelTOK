@@ -1,11 +1,55 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { CheckCircle2, ArrowRight, Eye, EyeOff } from "lucide-react";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import AuthLayout from "../components/AuthLayout";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
+import { verifyInvitation } from "../services/authService";
 
 export default function Register() {
-  const [invitationCode, setInvitationCode] = useState("");
+  const code = useLocation().state?.invitationCode;
+  if (typeof code !== "string" || !code.trim()) {
+    return <Navigate to="/invitation" replace />;
+  }
+  return <VerifiedRegistration key={code} invitationCode={code} />;
+}
+
+function VerifiedRegistration({ invitationCode }) {
+  const [verified, setVerified] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    let timer;
+    verifyInvitation(invitationCode).then((data) => {
+      if (cancelled) return;
+      setVerified(true);
+      timer = setTimeout(() => {
+        setVerified(false);
+        setError("Your invitation has expired. Please request a new code.");
+      }, Math.max(0, new Date(data.expiresAt).getTime() - Date.now()));
+    }).catch((err) => {
+      if (!cancelled) setError(err.message || "Could not verify your invitation.");
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [invitationCode]);
+
+  if (!verified) {
+    return (
+      <AuthLayout>
+        <div className="space-y-4 text-[#780000]">
+          <h1 className="text-2xl font-extrabold">Invitation verification</h1>
+          <p role={error ? "alert" : "status"}>{error || "Checking your invitation..."}</p>
+          {error && <Link to="/invitation" replace className="text-sm font-semibold underline">Enter another invitation code</Link>}
+        </div>
+      </AuthLayout>
+    );
+  }
+  return <RegistrationForm invitationCode={invitationCode} />;
+}
+
+function RegistrationForm({ invitationCode }) {
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -18,15 +62,6 @@ export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
 
-  useEffect(() => {
-    // Require verified invite from Step 1
-    const verified = sessionStorage.getItem("feeltok_verified_invite");
-    if (!verified) {
-      navigate("/invitation", { replace: true });
-    } else {
-      setInvitationCode(verified);
-    }
-  }, [navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -56,10 +91,12 @@ export default function Register() {
         password,
         invitationCode
       });
-      // Clear verified invite from session and redirect to dashboard directly
-      sessionStorage.removeItem("feeltok_verified_invite");
       navigate("/dashboard");
     } catch (err) {
+      if (err.code?.startsWith("INVITATION_")) {
+        navigate("/invitation", { replace: true, state: { error: err.message } });
+        return;
+      }
       setError(err.message || "Failed to create account. Please check your details.");
     } finally {
       setIsSubmitting(false);
@@ -85,17 +122,8 @@ export default function Register() {
             Make it yours.
           </h1>
           <p className="text-sm text-[#780000] opacity-80 mt-0.5">
-            Create your personal FeelTok account.
+            Your invitation is valid. Create your personal FeelTok account.
           </p>
-        </div>
-
-        {/* Verified invitation badge */}
-        <div className="p-3 bg-[#F0D5B2] rounded-[10px] border border-[#780000]/15 flex items-center justify-between text-xs text-[#780000]">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 size={16} className="text-[#780000]" />
-            <span className="font-semibold">Invitation verified successfully</span>
-          </div>
-          <span className="font-mono font-bold">{invitationCode}</span>
         </div>
 
         {error && (
@@ -116,7 +144,7 @@ export default function Register() {
               minLength={2}
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              placeholder="Alex Morgan"
+              placeholder="Your full name"
               className="w-full h-[46px] px-3 bg-[#FBF2E1] text-[#780000] border border-[#780000]/30 rounded-[10px] focus:outline-none focus:ring-2 focus:ring-[#780000] placeholder:text-[#780000]/40 text-sm font-medium"
             />
           </div>

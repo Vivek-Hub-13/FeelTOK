@@ -1,12 +1,13 @@
 import api from "./api";
+import { toDbEmotionType } from "../utils/emotionUtils";
 
-export const createEmotion = async ({ emotionType, recipientName, message, activityDate }) => {
-    const res = await api.post("/emotions", { emotionType, recipientName, message, activityDate });
+export const createEmotion = async ({ emotionType, recipientId, message }) => {
+    const res = await api.post("/emotions", { emotionType: toDbEmotionType(emotionType), recipientId, message });
     return res.data;
 };
 
-export const getMyEmotions = async () => {
-    const res = await api.get("/emotions");
+export const getMyEmotions = async (params = {}) => {
+    const res = await api.get("/emotions", { params });
     return res.data;
 };
 

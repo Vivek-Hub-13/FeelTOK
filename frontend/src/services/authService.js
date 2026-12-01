@@ -5,6 +5,11 @@ export const register = async ({ email, password, displayName, invitationCode })
     return response.data;
 };
 
+export const verifyInvitation = async (code) => {
+    const response = await api.post("/invitations/verify", { code });
+    return response.data;
+};
+
 export const login = async ({ email, password }) => {
     const response = await api.post("/auth/login", { email, password });
     return response.data;

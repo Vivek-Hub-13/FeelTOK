@@ -1,5 +1,5 @@
-import React from "react";
-import EmotionCharacter, { HI_SIX } from "./EmotionCharacter";
+import EmotionCharacter from "./EmotionCharacter";
+import { HI_SIX } from "../utils/emotionConstants";
 
 export default function AuthLayout({ children }) {
   return (
