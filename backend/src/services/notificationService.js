@@ -3,6 +3,7 @@ import Emotion from "../models/Emotion.js";
 import Message from "../models/Message.js";
 import Group from "../models/Group.js";
 import GroupMember from "../models/GroupMember.js";
+import Invitation from "../models/Invitation.js";
 import User from "../models/User.js";
 
 // Resolve references server-side; never trust a caller-supplied navigation target.
@@ -33,6 +34,18 @@ export async function presentNotification(doc) {
         } else {
             result.title = "Group activity is no longer available.";
             result.body = "You may no longer belong to this group.";
+        }
+    } else if (type === "system") {
+        if (referenceType === "invitation") {
+            const exists = referenceId && await Invitation.exists({ _id: referenceId, issuedBy: row.userId });
+            if (exists) {
+                result.available = true;
+                result.invitation = { _id: referenceId };
+            } else {
+                result.body = "This invitation record is no longer available.";
+            }
+        } else {
+            result.available = true;
         }
     }
     return result;

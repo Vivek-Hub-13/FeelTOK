@@ -20,6 +20,7 @@ import Messages from "./pages/Messages";
 import Profile from "./pages/Profile";
 import Invitations from "./pages/Invitations";
 import Notifications from "./pages/Notifications";
+import NotificationPreferences from "./pages/NotificationPreferences";
 
 export default function App() {
   return (
@@ -48,6 +49,7 @@ export default function App() {
             <Route path="/profile" element={<Profile />} />
             <Route path="/invitations" element={<Invitations />} />
             <Route path="/notifications" element={<Notifications />} />
+            <Route path="/notifications/preferences" element={<NotificationPreferences />} />
           </Route>
         </Route>
 

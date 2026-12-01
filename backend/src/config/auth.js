@@ -1,4 +1,5 @@
 ﻿import jwt from "jsonwebtoken";
+import { normalizeNotificationPreferences } from "./notificationPreferences.js";
 
 export const AUTH_COOKIE = "feeltok.auth";
 
@@ -32,5 +33,6 @@ export const publicUser = (user) => ({
     _id: user._id.toString(), id: user._id.toString(),
     name: user.name, displayName: user.displayName || user.name,
     email: user.email, bio: user.bio, personalStory: user.personalStory,
-    avatarUrl: user.avatarUrl, role: user.role, status: user.status
+    avatarUrl: user.avatarUrl, role: user.role, status: user.status,
+    notificationPreferences: normalizeNotificationPreferences(user.notificationPreferences)
 });

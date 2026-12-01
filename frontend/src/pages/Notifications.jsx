@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Bell, CheckCheck } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Bell, CheckCheck, SlidersHorizontal, Ticket } from "lucide-react";
 import { useNotifications } from "../context/notificationContext";
 import EmotionCharacter from "../components/EmotionCharacter";
 import { HI_SIX } from "../utils/emotionConstants";
 import { RecipientAvatar } from "../components/RecipientSearch";
 import { toUiEmotionType } from "../utils/emotionUtils";
-import { notificationRows, relativeTime } from "../utils/notificationUtils";
+import { notificationRows, notificationTargetPath, relativeTime } from "../utils/notificationUtils";
 
 export default function Notifications() {
-  const { notifications, loading, error: loadError, unreadCount, markRead, markAllRead } = useNotifications();
+  const { notifications, loading, error: loadError, unreadCount, markRead, markAllRead, preferences } = useNotifications();
   const [tab, setTab] = useState("all");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -26,8 +26,11 @@ export default function Notifications() {
     setBusy(true); setError("");
     try {
       if (!row.isRead) await markRead(row.ids);
-      if (row.group && row.available) navigate(`/messages?group=${row.group._id}`);
-      else if (row.emotion && row.available) setDetails(row);
+      if (row.emotion && row.available) setDetails(row);
+      else if (row.available) {
+        const target = notificationTargetPath(row);
+        if (target !== "/notifications") navigate(target);
+      }
     } catch (err) { setError(err.message || "Could not update notification."); }
     finally { setBusy(false); }
   };
@@ -41,21 +44,30 @@ export default function Notifications() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div><h1 className="text-3xl font-extrabold tracking-tight">Notifications</h1>
           <p className="text-sm opacity-80 mt-1">Stay connected to the moments that matter.</p></div>
-        <button onClick={readAll} disabled={busy || !unreadCount || loading} className="flex items-center gap-2 text-xs font-bold border border-[#780000]/30 rounded-[10px] px-4 py-3 hover:bg-[#F3D4AB]/60 disabled:opacity-40"><CheckCheck size={16} />Mark all as read</button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to="/notifications/preferences" className="flex items-center gap-2 text-xs font-bold border border-[#780000]/30 rounded-[10px] px-4 py-3 hover:bg-[#F3D4AB]/60"><SlidersHorizontal size={16} />Preferences</Link>
+          <button onClick={readAll} disabled={busy || !unreadCount || loading} className="flex items-center gap-2 text-xs font-bold border border-[#780000]/30 rounded-[10px] px-4 py-3 hover:bg-[#F3D4AB]/60 disabled:opacity-40"><CheckCheck size={16} />Mark all as read</button>
+        </div>
       </div>
+      {preferences?.pauseAll && (
+        <div className="p-4 rounded-[16px] bg-[#F3D4AB] border border-[#780000]/20 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs font-semibold">Notifications are currently paused. New incoming alerts are muted until you resume them.</p>
+          <Link to="/notifications/preferences" className="text-xs font-bold underline">Manage preferences</Link>
+        </div>
+      )}
       <div role="tablist" aria-label="Notification filters" className="flex gap-2 border-b border-[#780000]/15 pb-3 flex-wrap">
-        {[["all", "All Activity"], ["unread", `Unread · ${unreadCount}`], ["hi-six", "Hi Six"]].map(([key, label]) => <button key={key} role="tab" id={`notification-tab-${key}`} aria-controls="notification-panel" aria-selected={tab === key} onClick={() => setTab(key)} className={`px-4 py-2 rounded-[10px] text-xs font-bold ${tab === key ? "bg-[#780000] text-[#FBF2E1]" : "hover:bg-[#F3D4AB]/60"}`}>{label}</button>)}
+        {[["all", "All Activity"], ["unread", `Unread · ${unreadCount}`], ["hi-six", "Hi Six"], ["groups", "Circles & Messages"]].map(([key, label]) => <button key={key} role="tab" id={`notification-tab-${key}`} aria-controls="notification-panel" aria-selected={tab === key} onClick={() => setTab(key)} className={`px-4 py-2 rounded-[10px] text-xs font-bold ${tab === key ? "bg-[#780000] text-[#FBF2E1]" : "hover:bg-[#F3D4AB]/60"}`}>{label}</button>)}
       </div>
       {(error || loadError) && <p role="alert" className="text-xs">{error || loadError}</p>}
       <section role="tabpanel" id="notification-panel" aria-labelledby={`notification-tab-${tab}`} className="space-y-3">
         <h2 className="text-xs font-bold uppercase tracking-wider opacity-70">Recent activity</h2>
-        {loading ? <p role="status" className="text-xs">Loading notifications…</p> : !rows.length ? <div className="p-8 bg-white rounded-[20px] border border-[#780000]/15 text-center space-y-3"><Bell size={28} className="mx-auto opacity-60" /><p className="text-sm font-bold">{tab === "unread" ? "You’re all caught up." : tab === "hi-six" ? "No Hi Six notifications yet." : "No notifications yet."}</p><p className="text-xs opacity-70">Your activity will appear here.</p></div> : <ul className="space-y-3">
+        {loading ? <p role="status" className="text-xs">Loading notifications…</p> : !rows.length ? <div className="p-8 bg-white rounded-[20px] border border-[#780000]/15 text-center space-y-3"><Bell size={28} className="mx-auto opacity-60" /><p className="text-sm font-bold">{tab === "unread" ? "You’re all caught up." : tab === "hi-six" ? "No Hi Six notifications yet." : tab === "groups" ? "No circle or message notifications yet." : "No notifications yet."}</p><p className="text-xs opacity-70">Your activity will appear here.</p></div> : <ul className="space-y-3">
           {rows.map(row => {
             const emotion = row.emotion && HI_SIX.find(item => item.id === toUiEmotionType(row.emotion.emotionType));
             const title = row.grouped ? `${row.group.name} has ${row.ids.length === 1 ? "a new message" : `${row.ids.length} new messages`}.` : row.title;
             return <li key={row._id}><button onClick={() => select(row)} disabled={busy} className={`w-full p-4 rounded-[16px] border border-[#780000]/15 flex gap-4 text-left transition-colors hover:bg-[#F3D4AB]/70 disabled:opacity-60 ${row.isRead ? "bg-white" : "bg-[#F0D5B2]"}`}>
               <span className="w-12 h-12 shrink-0 rounded-full flex items-center justify-center" style={{ backgroundColor: emotion ? `${emotion.color}55` : "#FBF2E1" }}>
-                {emotion ? <EmotionCharacter id={emotion.id} size={40} /> : row.group ? <RecipientAvatar user={{ displayName: row.group.name, avatarUrl: row.group.avatarUrl }} /> : <Bell size={22} />}
+                {emotion ? <EmotionCharacter id={emotion.id} size={40} /> : row.group ? <RecipientAvatar user={{ displayName: row.group.name, avatarUrl: row.group.avatarUrl }} /> : row.type === "system" && row.referenceType === "invitation" ? <Ticket size={22} /> : <Bell size={22} />}
               </span>
               <span className="flex-1 min-w-0"><span className="block text-xs font-bold break-words">{title}</span><span className="block text-xs opacity-75 mt-1 whitespace-pre-wrap break-words">{row.body}</span><time dateTime={row.createdAt} title={new Date(row.createdAt).toLocaleString()} className="block text-[11px] opacity-60 mt-2">{relativeTime(row.createdAt, now)}</time></span>
               {!row.isRead && <span className="text-[10px] font-bold self-start rounded-full bg-[#780000] text-[#FBF2E1] px-2 py-1">New</span>}

@@ -11,8 +11,10 @@ import {
   User,
   Ticket,
   Bell,
-  LogOut
+  LogOut,
+  X
 } from "lucide-react";
+import { notificationTargetPath } from "../utils/notificationUtils";
 
 export default function AppShell() {
   return <NotificationProvider><Shell /></NotificationProvider>;
@@ -20,9 +22,17 @@ export default function AppShell() {
 
 function Shell() {
   const { user, logout } = useAuth();
-  const { unreadCount } = useNotifications();
+  const { unreadCount, toasts, dismissToast, markRead } = useNotifications();
   const location = useLocation();
   const navigate = useNavigate();
+
+  const openToast = async toast => {
+    dismissToast(toast._id);
+    try {
+      if (!toast.isRead) await markRead([toast._id]);
+    } catch { /* Navigation still proceeds; feed stays authoritative. */ }
+    navigate(notificationTargetPath(toast));
+  };
 
   const handleLogout = async () => {
     try {
@@ -42,6 +52,7 @@ function Shell() {
     if (path.startsWith("/messages")) return "Messages";
     if (path.startsWith("/profile")) return "My Profile";
     if (path.startsWith("/invitations")) return "Invitations";
+    if (path.startsWith("/notifications/preferences")) return "Notification Preferences";
     if (path.startsWith("/notifications")) return "Notifications";
     return "Home";
   };
@@ -93,7 +104,12 @@ function Shell() {
                     }
                   >
                     <Icon size={16} />
-                    <span>{item.label}</span>
+                    <span className="flex-1">{item.label}</span>
+                    {item.to === "/notifications" && unreadCount > 0 && (
+                      <span className="min-w-5 h-5 px-1.5 rounded-full bg-[#F29AB7]/30 text-[10px] font-bold flex items-center justify-center">
+                        {unreadCount > 99 ? "99+" : unreadCount}
+                      </span>
+                    )}
                   </NavLink>
                 );
               })}
@@ -121,7 +137,12 @@ function Shell() {
                     }
                   >
                     <Icon size={16} />
-                    <span>{item.label}</span>
+                    <span className="flex-1">{item.label}</span>
+                    {item.to === "/notifications" && unreadCount > 0 && (
+                      <span className="min-w-5 h-5 px-1.5 rounded-full bg-[#F29AB7]/30 text-[10px] font-bold flex items-center justify-center">
+                        {unreadCount > 99 ? "99+" : unreadCount}
+                      </span>
+                    )}
                   </NavLink>
                 );
               })}
@@ -189,6 +210,25 @@ function Shell() {
           <Outlet />
         </main>
       </div>
+
+      {toasts.length > 0 && (
+        <aside aria-label="Incoming notifications" aria-live="polite" className="fixed bottom-5 right-5 z-40 flex flex-col gap-3 max-w-sm w-[calc(100vw-40px)]">
+          {toasts.map(toast => (
+            <div key={toast._id} className="bg-[#FBF2E1] border border-[#780000]/25 shadow-lg rounded-[16px] p-4 flex items-start gap-3">
+              <span className="w-9 h-9 rounded-full bg-[#F3D4AB] flex items-center justify-center shrink-0 text-[#780000]">
+                <Bell size={16} />
+              </span>
+              <button type="button" onClick={() => openToast(toast)} className="flex-1 min-w-0 text-left">
+                <span className="block text-xs font-bold text-[#780000] break-words">{toast.title}</span>
+                <span className="block text-[11px] text-[#780000]/80 mt-0.5 line-clamp-2 break-words">{toast.body}</span>
+              </button>
+              <button type="button" onClick={() => dismissToast(toast._id)} aria-label="Dismiss notification" className="p-1 text-[#780000]/60 hover:text-[#780000] rounded">
+                <X size={14} />
+              </button>
+            </div>
+          ))}
+        </aside>
+      )}
     </div>
   );
 }

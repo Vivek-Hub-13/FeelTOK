@@ -81,7 +81,8 @@ export function attachGroupRealtime(server, app) {
         async created(rows) {
             for (const row of rows) await toUser(row.userId, "notification:new", await presentNotification(row));
         },
-        async read(userId, payload) { await toUser(userId, "notification:read", payload); }
+        async read(userId, payload) { await toUser(userId, "notification:read", payload); },
+        async preferencesUpdated(userId, preferences) { await toUser(userId, "notification:preferences", { preferences }); }
     });
     io.on("connection", socket => {
         // No client subscription API: identity alone chooses the notification room.

@@ -1,5 +1,8 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
+import { Bell } from "lucide-react";
 import { useAuth } from "../context/useAuth";
+import { useNotifications } from "../context/notificationContext";
 import EmotionCharacter from "../components/EmotionCharacter";
 import { HI_SIX } from "../utils/emotionConstants";
 import * as emotionService from "../services/emotionService";
@@ -7,6 +10,7 @@ import { toDbEmotionType } from "../utils/emotionUtils";
 
 export default function Profile() {
   const { user, updateProfile } = useAuth();
+  const { preferences } = useNotifications();
   const displayName = user?.displayName || user?.name || "";
   const bio = user?.bio || "";
   const [emotionCounts, setEmotionCounts] = useState([]);
@@ -102,6 +106,31 @@ export default function Profile() {
             })}
           </div>
         </div>
+      </div>
+
+      {/* Notification Preferences Quick Link */}
+      <div className="p-6 bg-white rounded-[20px] border border-[#780000]/15 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <span className="w-10 h-10 rounded-full bg-[#F3D4AB] text-[#780000] flex items-center justify-center shrink-0">
+            <Bell size={18} />
+          </span>
+          <div>
+            <h3 className="text-base font-bold text-[#780000]">Notification preferences</h3>
+            <p className="text-xs text-[#780000]/75 mt-0.5">
+              {preferences?.pauseAll
+                ? "All notifications are currently paused."
+                : preferences?.browserPush
+                  ? "In-app and browser push notifications are enabled."
+                  : "Manage activity alerts, pop-ups, browser push, and muted circles."}
+            </p>
+          </div>
+        </div>
+        <Link
+          to="/notifications/preferences"
+          className="px-4 py-2.5 bg-[#780000] hover:bg-[#5f0000] text-[#FBF2E1] text-xs font-bold rounded-[10px]"
+        >
+          Manage preferences
+        </Link>
       </div>
     </div>
   );

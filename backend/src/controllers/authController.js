@@ -1,5 +1,6 @@
 ﻿import * as authService from "../services/authService.js";
 import { AUTH_COOKIE, cookieOptions, setAuthCookie, publicUser } from "../config/auth.js";
+import { deliverNotifications } from "../services/notificationService.js";
 
 function authError(res, error) {
     if (error.code === 11000) {
@@ -18,6 +19,7 @@ export async function register(req, res) {
     try {
         const { email, password, displayName, invitationCode } = req.body || {};
         const user = await authService.registerUser({ email, password, displayName, invitationCode });
+        await deliverNotifications(req.app, { type: "system", referenceType: "invitation", actorId: user._id });
         setAuthCookie(res, user);
         return res.status(201).json({ success: true, user: publicUser(user) });
     } catch (error) { return authError(res, error); }

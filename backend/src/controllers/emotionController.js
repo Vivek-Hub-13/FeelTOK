@@ -3,6 +3,7 @@ import User from "../models/User.js";
 import Notification from "../models/Notification.js";
 import mongoose from "mongoose";
 import { deliverNotifications } from "../services/notificationService.js";
+import { shouldNotifyUser } from "../config/notificationPreferences.js";
 
 const validationError = (res, message) => res.status(400).json({
     error: { code: "VALIDATION_ERROR", message }
@@ -36,29 +37,31 @@ export const createEmotion = async (req, res) => {
     }
     try {
         const recipient = await User.findOne({ _id: recipientId, status: "active", role: { $in: ["user", "admin"] } })
-            .select("name displayName").lean();
+            .select("name displayName notificationPreferences").lean();
         if (!recipient) return validationError(res, "This recipient is no longer available. Select another user.");
         const emotion = await Emotion.create({
             userId: req.user._id, emotionType: normalizedType,
             recipientId: recipient._id, recipientName: recipient.displayName || recipient.name,
             message: message.trim(), activityDate: new Date()
         });
-        const notificationId = new mongoose.Types.ObjectId();
-        try {
-            const label = normalizedType === "thank_you" ? "Thank You" : normalizedType[0].toUpperCase() + normalizedType.slice(1);
-            await Notification.create({
-                _id: notificationId,
-                userId: recipient._id, actorId: req.user._id, type: "emotion_received",
-                title: `${req.user.displayName || req.user.name} sent you ${label}`,
-                body: emotion.message, referenceType: "emotion", referenceId: emotion._id, isRead: false
-            });
-        } catch (error) {
-            // Compensate for a rejected notification write on local standalone MongoDB.
-            await Notification.deleteOne({ _id: notificationId, referenceId: emotion._id });
-            await Emotion.deleteOne({ _id: emotion._id, userId: req.user._id });
-            throw new Error("Notification creation failed.", { cause: error });
+        if (shouldNotifyUser(recipient, "emotion_received")) {
+            const notificationId = new mongoose.Types.ObjectId();
+            try {
+                const label = normalizedType === "thank_you" ? "Thank You" : normalizedType[0].toUpperCase() + normalizedType.slice(1);
+                await Notification.create({
+                    _id: notificationId,
+                    userId: recipient._id, actorId: req.user._id, type: "emotion_received",
+                    title: `${req.user.displayName || req.user.name} sent you ${label}`,
+                    body: emotion.message, referenceType: "emotion", referenceId: emotion._id, isRead: false
+                });
+            } catch (error) {
+                // Compensate for a rejected notification write on local standalone MongoDB.
+                await Notification.deleteOne({ _id: notificationId, referenceId: emotion._id });
+                await Emotion.deleteOne({ _id: emotion._id, userId: req.user._id });
+                throw new Error("Notification creation failed.", { cause: error });
+            }
+            await deliverNotifications(req.app, { _id: notificationId });
         }
-        await deliverNotifications(req.app, { _id: notificationId });
         return res.status(201).json({ success: true, emotion });
     } catch (error) {
         if (error.name === "ValidationError") return validationError(res, "Invalid emotion activity.");

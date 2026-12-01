@@ -2,7 +2,9 @@
 import User from "../models/User.js";
 import mongoose from "mongoose";
 import Invitation from "../models/Invitation.js";
+import Notification from "../models/Notification.js";
 import { getValidInvitation } from "./invitationService.js";
+import { shouldNotifyUser } from "../config/notificationPreferences.js";
 
 const fail = (status, code, message) => {
     throw Object.assign(new Error(message), { status, code });
@@ -46,8 +48,9 @@ export async function registerUser(input) {
     if (!claimed) {
         fail(409, "INVITATION_UNAVAILABLE", "This invitation has expired or has already been redeemed.");
     }
+    let user;
     try {
-        return await User.create({
+        user = await User.create({
             _id: userId, name: displayName, displayName, email: normalizedEmail, passwordHash,
             role: "user", status: "active"
         });
@@ -59,6 +62,27 @@ export async function registerUser(input) {
         );
         throw error;
     }
+    if (claimed.issuedBy) {
+        try {
+            const issuer = await User.findOne({ _id: claimed.issuedBy, status: "active", role: { $in: ["user", "admin"] } })
+                .select("_id notificationPreferences").lean();
+            if (issuer && shouldNotifyUser(issuer, "system")) {
+                await Notification.create({
+                    userId: issuer._id,
+                    actorId: user._id,
+                    type: "system",
+                    title: `${user.displayName || user.name} joined FeelTok`,
+                    body: `Your invitation code ${claimed.code} was redeemed.`,
+                    referenceType: "invitation",
+                    referenceId: claimed._id,
+                    isRead: false
+                });
+            }
+        } catch (error) {
+            console.error("Invitation notification creation failed:", error.name);
+        }
+    }
+    return user;
 }
 
 export async function loginUser(input) {

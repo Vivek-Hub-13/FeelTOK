@@ -49,6 +49,16 @@ const userSchema = new mongoose.Schema(
         lastLoginAt: {
             type: Date,
             default: null
+        },
+        notificationPreferences: {
+            pauseAll: { type: Boolean, default: false },
+            emotions: { type: Boolean, default: true },
+            groupMessages: { type: Boolean, default: true },
+            groupInvites: { type: Boolean, default: true },
+            invitations: { type: Boolean, default: true },
+            inAppToasts: { type: Boolean, default: true },
+            browserPush: { type: Boolean, default: false },
+            mutedGroupIds: [{ type: mongoose.Schema.Types.ObjectId, ref: "Group" }]
         }
     },
     {

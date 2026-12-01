@@ -4,6 +4,7 @@ import GroupMember from "../models/GroupMember.js";
 import Message, { emotionTypes } from "../models/Message.js";
 import User from "../models/User.js";
 import Notification from "../models/Notification.js";
+import { shouldNotifyUser } from "../config/notificationPreferences.js";
 
 export function fail(status, message) { throw Object.assign(new Error(message), { status }); }
 export async function requireMembership(userId, groupId) {
@@ -36,12 +37,20 @@ export async function createGroup(user, data) {
     if (data.description != null && (typeof data.description !== "string" || data.description.length > 1000)) fail(400, "Description must be at most 1000 characters.");
     if (!Array.isArray(data.memberIds) || !data.memberIds.length || data.memberIds.length > 50 || data.memberIds.some(id => typeof id !== "string" || !mongoose.isObjectIdOrHexString(id))) fail(400, "Select 1–50 registered members.");
     const ids = [...new Set(data.memberIds.map(id => id.toLowerCase()))].filter(id => id !== user.id);
-    if (!ids.length || await User.countDocuments({ _id: { $in: ids }, status: "active", role: { $in: ["user", "admin"] } }) !== ids.length) fail(400, "One or more selected members are unavailable.");
+    const invitedUsers = ids.length
+        ? await User.find({ _id: { $in: ids }, status: "active", role: { $in: ["user", "admin"] } }).select("_id notificationPreferences").lean()
+        : [];
+    if (!ids.length || invitedUsers.length !== ids.length) fail(400, "One or more selected members are unavailable.");
     const group = new Group({ name: data.name.trim(), description: data.description?.trim() || null, createdBy: user._id });
     try {
         await group.save();
         await GroupMember.insertMany([ { groupId: group._id, userId: user._id, role: "owner" }, ...ids.map(userId => ({ groupId: group._id, userId, role: "member" })) ]);
-        await Notification.insertMany(ids.map(userId => ({ userId, actorId: user._id, type: "group_invite", title: `You have been added to ${group.name}.`, body: group.description || "Open your new group conversation.", referenceType: "group", referenceId: group._id })));
+        const notifiableIds = invitedUsers
+            .filter(member => shouldNotifyUser(member, "group_invite", { groupId: group._id }))
+            .map(member => member._id);
+        if (notifiableIds.length) {
+            await Notification.insertMany(notifiableIds.map(userId => ({ userId, actorId: user._id, type: "group_invite", title: `You have been added to ${group.name}.`, body: group.description || "Open your new group conversation.", referenceType: "group", referenceId: group._id })));
+        }
     } catch (error) {
         await Notification.deleteMany({ type: "group_invite", referenceId: group._id });
         await GroupMember.deleteMany({ groupId: group._id });
@@ -79,8 +88,11 @@ export async function sendMessage(user, groupId, data) {
     }
     try {
         const memberIds = await GroupMember.find({ groupId, userId: { $ne: user._id } }).distinct("userId");
-        const recipients = await User.find({ _id: { $in: memberIds }, status: "active", role: { $in: ["user", "admin"] } }).select("_id").lean();
-        await Notification.insertMany(recipients.map(recipient => ({ userId: recipient._id, actorId: user._id, type: "group_message", title: `${user.displayName || user.name} in ${group.name}`, body: message.content, referenceType: "message", referenceId: message._id })));
+        const recipients = await User.find({ _id: { $in: memberIds }, status: "active", role: { $in: ["user", "admin"] } }).select("_id notificationPreferences").lean();
+        const notifiable = recipients.filter(recipient => shouldNotifyUser(recipient, "group_message", { groupId }));
+        if (notifiable.length) {
+            await Notification.insertMany(notifiable.map(recipient => ({ userId: recipient._id, actorId: user._id, type: "group_message", title: `${user.displayName || user.name} in ${group.name}`, body: message.content, referenceType: "message", referenceId: message._id })));
+        }
     } catch (error) {
         await Notification.deleteMany({ referenceId: message._id, type: "group_message" });
         await Message.deleteOne({ _id: message._id });
