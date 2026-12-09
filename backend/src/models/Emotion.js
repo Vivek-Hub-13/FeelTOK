@@ -39,6 +39,7 @@ const emotionSchema = new mongoose.Schema(
 );
 
 emotionSchema.index({ userId: 1, activityDate: -1 });
+emotionSchema.index({ recipientId: 1, activityDate: -1 });
 
 const Emotion = mongoose.model("Emotion", emotionSchema);
 

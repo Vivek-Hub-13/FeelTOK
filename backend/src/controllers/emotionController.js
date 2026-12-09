@@ -4,6 +4,7 @@ import Notification from "../models/Notification.js";
 import mongoose from "mongoose";
 import { deliverNotifications } from "../services/notificationService.js";
 import { shouldNotifyUser } from "../config/notificationPreferences.js";
+import { EMOTION_TYPES, normalizeEmotionType } from "../config/emotions.js";
 
 const validationError = (res, message) => res.status(400).json({
     error: { code: "VALIDATION_ERROR", message }
@@ -11,7 +12,7 @@ const validationError = (res, message) => res.status(400).json({
 const serverError = (res, message) => res.status(500).json({
     error: { code: "SERVER_ERROR", message }
 });
-const emotionTypes = Emotion.schema.path("emotionType").enumValues;
+const emotionTypes = EMOTION_TYPES;
 
 export const createEmotion = async (req, res) => {
     const input = req.body;
@@ -70,8 +71,34 @@ export const createEmotion = async (req, res) => {
 };
 
 export const getMyEmotions = async (req, res) => {
-    const filter = { userId: req.user._id };
-    const { start, end } = req.query;
+    const { start, end, order, emotionType, scope } = req.query;
+    let sortDirection = -1;
+    if (order !== undefined) {
+        if (order !== "asc" && order !== "desc") {
+            return validationError(res, "Order must be 'asc' or 'desc'.");
+        }
+        sortDirection = order === "asc" ? 1 : -1;
+    }
+
+    const activeScope = scope ?? "sent";
+    if (!["sent", "received", "all"].includes(activeScope)) {
+        return validationError(res, "Scope must be 'sent', 'received', or 'all'.");
+    }
+
+    const filter = activeScope === "received"
+        ? { recipientId: req.user._id }
+        : activeScope === "all"
+            ? { $or: [{ userId: req.user._id }, { recipientId: req.user._id }] }
+            : { userId: req.user._id };
+
+    if (emotionType !== undefined && emotionType !== "" && emotionType !== "all") {
+        const normalized = normalizeEmotionType(emotionType);
+        if (!emotionTypes.includes(normalized)) {
+            return validationError(res, "Choose one of the six Hi Six emotions.");
+        }
+        filter.emotionType = normalized;
+    }
+
     if (start !== undefined || end !== undefined) {
         const validDate = (value) => typeof value === "string" &&
             /^\d{4}-\d{2}-\d{2}T/.test(value) && Number.isFinite(Date.parse(value));
@@ -82,7 +109,25 @@ export const getMyEmotions = async (req, res) => {
         filter.activityDate = { $gte: new Date(start), $lt: new Date(end) };
     }
     try {
-        const emotions = await Emotion.find(filter).sort({ activityDate: -1, _id: -1 }).lean();
+        let query = Emotion.find(filter).sort({ activityDate: sortDirection, _id: sortDirection });
+        if (activeScope !== "sent") {
+            query = query.populate("userId", "name displayName");
+        }
+        const rows = await query.lean();
+        const emotions = activeScope === "sent"
+            ? rows
+            : rows.map((row) => {
+                const isSender = String(row.userId?._id ?? row.userId) === String(req.user._id);
+                const senderName = row.userId && typeof row.userId === "object"
+                    ? (row.userId.displayName || row.userId.name)
+                    : null;
+                return {
+                    ...row,
+                    userId: row.userId?._id ?? row.userId,
+                    senderName,
+                    direction: isSender ? "sent" : "received"
+                };
+            });
         return res.json({ success: true, emotions });
     } catch {
         return serverError(res, "Failed to fetch activities.");

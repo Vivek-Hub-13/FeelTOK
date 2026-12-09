@@ -13,6 +13,10 @@ import ResetPassword from "./pages/ResetPassword";
 // Authenticated Application Screens
 import Dashboard from "./pages/Dashboard";
 import EmotionsIndex from "./pages/EmotionsIndex";
+import Timeline from "./pages/Timeline";
+import Stories from "./pages/Stories";
+import StoryDetail from "./pages/StoryDetail";
+import EmotionsBlockPage from "./pages/EmotionsBlockPage";
 import CalendarPage from "./pages/Calendar";
 import Groups from "./pages/Groups";
 import GroupDetail from "./pages/GroupDetail";
@@ -42,6 +46,10 @@ export default function App() {
             {/* Feature Pages */}
             <Route path="/hi-six" element={<Navigate to="/dashboard" replace />} />
             <Route path="/emotions-index" element={<EmotionsIndex />} />
+            <Route path="/timeline" element={<Timeline />} />
+            <Route path="/stories" element={<Stories />} />
+            <Route path="/stories/:id" element={<StoryDetail />} />
+            <Route path="/emotions-block" element={<EmotionsBlockPage />} />
             <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/groups" element={<Groups />} />
             <Route path="/groups/:id" element={<GroupDetail />} />

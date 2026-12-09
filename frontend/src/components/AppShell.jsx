@@ -5,6 +5,9 @@ import { useNotifications } from "../context/notificationContext";
 import {
   LayoutDashboard,
   BarChart3,
+  Clock,
+  BookOpen,
+  Sparkles,
   Calendar,
   Users2,
   MessageSquare,
@@ -47,6 +50,10 @@ function Shell() {
     const path = location.pathname;
     if (path.startsWith("/dashboard")) return "Dashboard";
     if (path.startsWith("/emotions-index")) return "Emotions Index";
+    if (path.startsWith("/timeline")) return "Timeline";
+    if (path.startsWith("/stories/")) return "Story Reader";
+    if (path.startsWith("/stories")) return "Curated Stories";
+    if (path.startsWith("/emotions-block")) return "Emotions Block";
     if (path.startsWith("/calendar")) return "Happiness Calendar";
     if (path.startsWith("/groups")) return "Circles";
     if (path.startsWith("/messages")) return "Messages";
@@ -59,6 +66,9 @@ function Shell() {
 
   const workspaceNav = [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { to: "/timeline", label: "Timeline", icon: Clock },
+    { to: "/stories", label: "Curated Stories", icon: BookOpen },
+    { to: "/emotions-block", label: "Emotions Block", icon: Sparkles },
     { to: "/emotions-index", label: "Emotions Index", icon: BarChart3 },
     { to: "/calendar", label: "Happiness Calendar", icon: Calendar },
     { to: "/groups", label: "Circles", icon: Users2 },
