@@ -70,7 +70,7 @@ export const createEmotion = async (req, res) => {
 };
 
 export const getMyEmotions = async (req, res) => {
-    const filter = { userId: req.user._id };
+    const filter = { userId: req.user._id, moderationStatus: { $ne: "hidden" } };
     const { start, end } = req.query;
     if (start !== undefined || end !== undefined) {
         const validDate = (value) => typeof value === "string" &&
@@ -92,7 +92,7 @@ export const getMyEmotions = async (req, res) => {
 export const getEmotionStats = async (req, res) => {
     try {
         const counts = await Emotion.aggregate([
-            { $match: { userId: req.user._id } },
+            { $match: { userId: req.user._id, moderationStatus: { $ne: "hidden" } } },
             { $group: { _id: "$emotionType", count: { $sum: 1 } } }
         ]);
         const byType = new Map(counts.map((row) => [row._id, row.count]));

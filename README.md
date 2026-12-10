@@ -30,7 +30,7 @@ notifications, calls, file sharing, refresh tokens or server-side login sessions
 | Groups / Circles | Create groups, select registered members, automatically include the creator, member-only group list |
 | Group Messages | Persistent text and Hi Six group messages, chronological history, previews and Socket.IO delivery |
 | Notifications | Received emotions, group messages and added-to-group activity; grouped unread messages, filters, read controls and live bell count |
-| Administrator foundation | user/admin account roles, backend requireAdmin and frontend AdminRoute guards; no production administrator screens or management APIs yet |
+| Administrator panel | Admin-only overview dashboard, registered-user search and account activation/suspension, and moderation actions for Hi Six activities and group messages |
 | Stories Feed | Planned: existing database collection only; no implemented route, page or model |
 | Password recovery/reset | Routed placeholders; recovery is not implemented |
 
@@ -416,3 +416,7 @@ remains valid until its expiry. Future production hardening is a separate task.
 
 No personal database export is distributed with this project. Each team member uses their
 own local database, secrets and test accounts. Keep the repository private throughout assessment.
+
+## 12. Super Admin panel
+
+The Super Admin workspace is available at `/admin` for authenticated accounts with `role: "admin"`. It includes platform overview metrics, registered-user management, and moderation actions for Hi Six activities and group messages. See [ADMIN_PANEL_SETUP.md](docs/ADMIN_PANEL_SETUP.md) for the one-time local administrator setup and presentation steps.

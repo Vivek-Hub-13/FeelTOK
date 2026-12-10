@@ -1,6 +1,8 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext.jsx";
 import ProtectedRoute from "./components/ProtectedRoute";
+import AdminRoute from "./components/AdminRoute";
+import AdminDashboard from "./pages/AdminDashboard";
 import AppShell from "./components/AppShell";
 
 // Auth Pages (5 screens)
@@ -51,6 +53,11 @@ export default function App() {
             <Route path="/notifications" element={<Notifications />} />
             <Route path="/notifications/preferences" element={<NotificationPreferences />} />
           </Route>
+        </Route>
+
+        {/* Super administrator workspace */}
+        <Route element={<AdminRoute />}>
+          <Route path="/admin" element={<AdminDashboard />} />
         </Route>
 
         {/* Fallbacks */}

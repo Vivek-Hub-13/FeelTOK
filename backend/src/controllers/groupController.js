@@ -21,7 +21,7 @@ export async function createGroup(req, res, next) {
 export async function getMessages(req, res, next) {
     try {
         await groups.requireMembership(req.user._id, req.params.id);
-        const rows = await Message.find({ groupId: req.params.id }).sort({ createdAt: 1, _id: 1 }).lean();
+        const rows = await Message.find({ groupId: req.params.id, moderationStatus: { $ne: "hidden" } }).sort({ createdAt: 1, _id: 1 }).lean();
         const members = await GroupMember.find({ groupId: req.params.id }).populate("userId", "name displayName avatarUrl").lean();
         const senders = new Map(members.filter(member => member.userId).map(member => [member.userId._id.toString(), member.userId]));
         res.json({ messages: await Promise.all(rows.map(row => groups.serializeMessage(row, senders.get(row.senderId.toString())))), members: members.map(member => ({

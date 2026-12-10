@@ -1,0 +1,23 @@
+FeelTOK Admin refinement
+
+Scope retained to the three Jira requirements:
+- FEEL-35 Secure administrator access
+- FEEL-36 Dashboard, registered users and activity records
+- FEEL-37 Content moderation
+
+Changes:
+- Admin workspace colors now use the same FeelTOK theme tokens as the user workspace (cream background, dark red primary, beige surfaces and existing fonts).
+- User status management refuses to suspend another administrator.
+- Existing authentication checks user status from MongoDB on protected API requests and during login. A suspended user must be rejected at next API request/re-login; an already-rendered page may remain visible until it makes a protected request or is refreshed.
+- Hidden emotion content is excluded from the user's emotion list and emotion statistics. Hidden group messages are already excluded from group message retrieval.
+- Admin content moderation continues to support approve/hide for Hi Six activities and group messages.
+
+Install/run:
+- Keep your current backend/.env and frontend/.env; do not overwrite them.
+- Keep your existing MongoDB database.
+- Copy the project source over your existing FeelTOK source, excluding node_modules and .env files.
+- Backend: npm run dev
+- Frontend: npm run dev
+
+Important:
+- This package is source code, not a claim of completed live end-to-end verification. Verify the status-change and moderation workflows against your local MongoDB before presenting them as passed.

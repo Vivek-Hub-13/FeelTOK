@@ -4,6 +4,8 @@ const schema = new mongoose.Schema({
     groupId: { type: mongoose.Schema.Types.ObjectId, ref: "Group", required: true },
     senderId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     content: { type: String, required: true, maxlength: 2000 },
+    moderationStatus: { type: String, enum: ["pending", "approved", "hidden"], default: "approved", index: true },
+    moderationNote: { type: String, default: null, maxlength: 300 },
     messageType: { type: String, enum: ["text", "emotion"], required: true },
     emotionType: { type: String, enum: emotionTypes, default: null },
     clientMessageId: { type: String, default: null }
