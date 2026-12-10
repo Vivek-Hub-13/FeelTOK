@@ -19,9 +19,15 @@ export default function Login() {
     setError("");
     setIsSubmitting(true);
 
-    try {
-      await login({ email, password });
-      navigate("/dashboard");
+    
+try {
+      const loggedInUser = await login({ email, password });
+
+      if (loggedInUser?.role === "admin") {
+        navigate("/admin", { replace: true });
+      } else {
+        navigate("/dashboard", { replace: true });
+      }
     } catch (err) {
       setError(err.message || "Invalid email or password. Please try again.");
     } finally {

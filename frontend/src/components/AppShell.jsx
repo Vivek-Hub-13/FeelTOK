@@ -14,6 +14,7 @@ import {
   User,
   Ticket,
   Bell,
+  ShieldCheck,
   LogOut,
   X
 } from "lucide-react";
@@ -76,6 +77,7 @@ function Shell() {
   ];
 
   const personalNav = [
+    ...(user?.role === "admin" ? [{ to: "/admin", label: "Admin panel", icon: ShieldCheck }] : []),
     { to: "/profile", label: "My profile", icon: User },
     { to: "/invitations", label: "Invitations", icon: Ticket },
     { to: "/notifications", label: "Notifications", icon: Bell },

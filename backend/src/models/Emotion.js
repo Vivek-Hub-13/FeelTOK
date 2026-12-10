@@ -22,6 +22,8 @@ const emotionSchema = new mongoose.Schema(
             type: String,
             default: null
         },
+        moderationStatus: { type: String, enum: ["pending", "approved", "hidden"], default: "approved", index: true },
+        moderationNote: { type: String, default: null, maxlength: 300 },
         message: {
             type: String,
             required: true,

@@ -27,7 +27,7 @@ export async function listGroups(userId) {
     const rows = await Promise.all(groups.map(async group => ({
         ...group,
         memberCount: await GroupMember.countDocuments({ groupId: group._id }),
-        latestMessage: await Message.findOne({ groupId: group._id }).sort({ createdAt: -1, _id: -1 }).lean()
+        latestMessage: await Message.findOne({ groupId: group._id, moderationStatus: { $ne: "hidden" } }).sort({ createdAt: -1, _id: -1 }).lean()
     })));
     return rows.sort((a, b) => new Date(b.latestMessage?.createdAt || b.createdAt) - new Date(a.latestMessage?.createdAt || a.createdAt));
 }
