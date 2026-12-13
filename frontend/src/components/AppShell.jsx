@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import NotificationProvider from "../context/NotificationProvider";
@@ -16,6 +17,9 @@ import {
   Bell,
   ShieldCheck,
   LogOut,
+  Menu,
+  ChevronLeft,
+  ChevronRight,
   X
 } from "lucide-react";
 import { notificationTargetPath } from "../utils/notificationUtils";
@@ -29,6 +33,17 @@ function Shell() {
   const { unreadCount, toasts, dismissToast, markRead } = useNotifications();
   const location = useLocation();
   const navigate = useNavigate();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen]);
 
   const openToast = async toast => {
     dismissToast(toast._id);
@@ -83,94 +98,135 @@ function Shell() {
     { to: "/notifications", label: "Notifications", icon: Bell },
   ];
 
-  return (
-    <div className="min-h-screen flex bg-[#FBF2E1] text-[#780000]">
-      {/* 240px Desktop Left Sidebar */}
-      <aside className="w-[240px] shrink-0 border-r border-[#780000]/15 flex flex-col justify-between p-4 bg-[#FBF2E1] select-none h-screen sticky top-0">
-        <div>
-          {/* Brand Wordmark */}
-          <Link to="/dashboard" className="flex items-center gap-2 px-3 py-3 mb-4">
-            <span className="text-xl font-bold tracking-tight text-[#780000]">
-              <span className="text-[#F29AB7]">♥</span> FeelTok.
+  const renderNavItems = (items, isCompact) =>
+    items.map((item) => {
+      const Icon = item.icon;
+      const showBadge = item.to === "/notifications" && unreadCount > 0;
+      return (
+        <NavLink
+          key={item.to}
+          to={item.to}
+          title={isCompact ? item.label : undefined}
+          onClick={() => setMobileMenuOpen(false)}
+          className={({ isActive }) =>
+            `relative flex items-center ${isCompact ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2"} text-xs font-semibold rounded-xl transition-all ${
+              isActive
+                ? "bg-[#FBF2E1] text-[#780000] shadow-sm"
+                : "text-[#FBF2E1]/80 hover:bg-white/10 hover:text-[#FBF2E1]"
+            }`
+          }
+        >
+          <Icon size={17} className="shrink-0" />
+          {!isCompact && <span className="flex-1 truncate">{item.label}</span>}
+          {showBadge && (
+            isCompact ? (
+              <span className="absolute top-1.5 right-2.5 w-2 h-2 rounded-full bg-[#F29AB7]" />
+            ) : (
+              <span className="min-w-5 h-5 px-1.5 rounded-full bg-[#F29AB7] text-[#780000] text-[10px] font-bold flex items-center justify-center">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            )
+          )}
+        </NavLink>
+      );
+    });
+
+  const renderSidebar = ({ isMobile = false, isCompact = false }) => (
+    <div className="flex flex-col justify-between h-full">
+      <div className="overflow-y-auto pr-0.5">
+        {/* Brand Header + Collapse/Close Button */}
+        <div className={`flex items-center ${isCompact ? "justify-center flex-col gap-2" : "justify-between"} px-2 py-2 mb-4 border-b border-white/10 pb-3`}>
+          <Link
+            to="/dashboard"
+            onClick={() => setMobileMenuOpen(false)}
+            className="flex items-center gap-2"
+            title="FeelTok"
+          >
+            <span className="w-8 h-8 rounded-xl bg-[#FBF2E1] text-[#780000] flex items-center justify-center font-extrabold text-sm shrink-0 shadow-sm">
+              <span className="text-[#F29AB7]">♥</span>
             </span>
+            {!isCompact && (
+              <span className="text-lg font-extrabold tracking-tight text-[#FBF2E1]">
+                FeelTok.
+              </span>
+            )}
           </Link>
 
-          {/* WORKSPACE SECTION */}
-          <div className="mb-6">
-            <span className="px-3 text-[11px] font-bold uppercase tracking-wider text-[#780000]/60">
-              Workspace
-            </span>
-            <nav className="mt-2 space-y-1">
-              {workspaceNav.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 px-3 py-2 text-xs font-semibold rounded-[10px] transition-colors ${
-                        isActive
-                          ? "bg-[#780000] text-[#FBF2E1]"
-                          : "text-[#780000] hover:bg-[#F3D4AB]/60"
-                      }`
-                    }
-                  >
-                    <Icon size={16} />
-                    <span className="flex-1">{item.label}</span>
-                    {item.to === "/notifications" && unreadCount > 0 && (
-                      <span className="min-w-5 h-5 px-1.5 rounded-full bg-[#F29AB7]/30 text-[10px] font-bold flex items-center justify-center">
-                        {unreadCount > 99 ? "99+" : unreadCount}
-                      </span>
-                    )}
-                  </NavLink>
-                );
-              })}
-            </nav>
-          </div>
-
-          {/* PERSONAL SECTION */}
-          <div>
-            <span className="px-3 text-[11px] font-bold uppercase tracking-wider text-[#780000]/60">
-              Personal
-            </span>
-            <nav className="mt-2 space-y-1">
-              {personalNav.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 px-3 py-2 text-xs font-semibold rounded-[10px] transition-colors ${
-                        isActive
-                          ? "bg-[#780000] text-[#FBF2E1]"
-                          : "text-[#780000] hover:bg-[#F3D4AB]/60"
-                      }`
-                    }
-                  >
-                    <Icon size={16} />
-                    <span className="flex-1">{item.label}</span>
-                    {item.to === "/notifications" && unreadCount > 0 && (
-                      <span className="min-w-5 h-5 px-1.5 rounded-full bg-[#F29AB7]/30 text-[10px] font-bold flex items-center justify-center">
-                        {unreadCount > 99 ? "99+" : unreadCount}
-                      </span>
-                    )}
-                  </NavLink>
-                );
-              })}
-            </nav>
-          </div>
+          {isMobile ? (
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-label="Close navigation menu"
+              className="p-1.5 rounded-lg text-[#FBF2E1]/80 hover:text-[#FBF2E1] hover:bg-white/10"
+            >
+              <X size={18} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setCollapsed((prev) => !prev)}
+              aria-label={isCompact ? "Expand sidebar" : "Collapse sidebar"}
+              title={isCompact ? "Expand sidebar" : "Collapse sidebar"}
+              className="p-1.5 rounded-lg text-[#FBF2E1]/75 hover:text-[#FBF2E1] hover:bg-white/10 transition-colors"
+            >
+              {isCompact ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+            </button>
+          )}
         </div>
 
-        {/* User footer */}
-        <div className="space-y-3 pt-4 border-t border-[#780000]/15">
-          {/* User Row */}
-          <div className="flex items-center justify-between px-2 pt-1">
-            <Link to="/profile" className="flex items-center gap-2.5 overflow-hidden">
+        {/* WORKSPACE SECTION */}
+        <div className="mb-5">
+          {!isCompact && (
+            <span className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#F3D4AB]/70">
+              Workspace
+            </span>
+          )}
+          <nav className="mt-1.5 space-y-1">{renderNavItems(workspaceNav, isCompact)}</nav>
+        </div>
+
+        {/* PERSONAL SECTION */}
+        <div className="pt-3 border-t border-white/10">
+          {!isCompact && (
+            <span className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#F3D4AB]/70">
+              Personal
+            </span>
+          )}
+          <nav className="mt-1.5 space-y-1">{renderNavItems(personalNav, isCompact)}</nav>
+        </div>
+      </div>
+
+      {/* Rounded Bottom User Card (matches reference rail & expanded sidebar) */}
+      <div className="pt-3 shrink-0">
+        {isCompact ? (
+          <div className="flex flex-col items-center gap-2 pt-2 border-t border-white/10">
+            <Link
+              to="/profile"
+              title={user?.displayName || "My Account"}
+              className="w-9 h-9 rounded-full bg-[#FBF2E1] text-[#780000] flex items-center justify-center font-bold text-xs uppercase shadow-sm"
+            >
+              {user?.displayName?.[0] || "U"}
+            </Link>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="p-2 rounded-xl text-[#FBF2E1]/75 hover:text-[#FBF2E1] hover:bg-white/10"
+              title="Sign Out"
+              aria-label="Sign Out"
+            >
+              <LogOut size={16} />
+            </button>
+          </div>
+        ) : (
+          <div className="bg-[#FBF2E1] text-[#780000] rounded-2xl p-2.5 flex items-center justify-between gap-2 shadow-sm">
+            <Link
+              to="/profile"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-2.5 min-w-0 flex-1"
+            >
               <div className="w-8 h-8 rounded-full bg-[#780000] text-[#FBF2E1] flex items-center justify-center font-bold text-xs uppercase shrink-0">
                 {user?.displayName?.[0] || "U"}
               </div>
-              <div className="truncate">
+              <div className="min-w-0">
                 <p className="text-xs font-bold text-[#780000] truncate">
                   {user?.displayName || "My Account"}
                 </p>
@@ -180,26 +236,73 @@ function Shell() {
               </div>
             </Link>
             <button
+              type="button"
               onClick={handleLogout}
-              className="text-[#780000] opacity-60 hover:opacity-100 p-1 rounded hover:bg-[#F0D5B2]"
+              className="text-[#780000]/70 hover:text-[#780000] p-1.5 rounded-lg hover:bg-[#F3D4AB]/60 shrink-0"
               title="Sign Out"
+              aria-label="Sign Out"
             >
-              <LogOut size={16} />
+              <LogOut size={15} />
             </button>
           </div>
-        </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen flex bg-[#FBF2E1] md:bg-[#780000] text-[#780000]">
+      {/* Desktop Collapsible Rail / Sidebar */}
+      <aside
+        className={`hidden md:flex ${
+          collapsed ? "w-[76px]" : "w-[236px]"
+        } shrink-0 flex-col p-3 bg-[#780000] select-none h-screen sticky top-0 transition-[width] duration-200`}
+      >
+        {renderSidebar({ isMobile: false, isCompact: collapsed })}
       </aside>
 
-      {/* Main Content Area: Header (72px) + Content (~1200px max) */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-[72px] border-b border-[#780000]/15 px-8 flex items-center justify-between bg-[#FBF2E1] shrink-0 sticky top-0 z-20">
-          <div className="text-xs font-semibold text-[#780000]/70 flex items-center gap-1.5">
-            <span>FeelTok</span>
-            <span>/</span>
-            <span className="text-[#780000] font-bold">{getPageTitle()}</span>
+      {/* Mobile Slide-Over Drawer */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 md:hidden flex">
+          <button
+            type="button"
+            aria-label="Close navigation backdrop"
+            onClick={() => setMobileMenuOpen(false)}
+            className="fixed inset-0 bg-black/40 backdrop-blur-[1px]"
+          />
+          <aside
+            aria-label="Mobile navigation"
+            className="relative w-[264px] max-w-[84vw] h-full bg-[#780000] p-3.5 shadow-2xl select-none z-10"
+          >
+            {renderSidebar({ isMobile: true, isCompact: false })}
+          </aside>
+        </div>
+      )}
+
+      {/* Framed Rounded Workspace Container */}
+      <div className="flex-1 flex flex-col min-w-0 bg-[#FBF2E1] md:my-2 md:mr-2 md:rounded-[26px] md:shadow-xl overflow-x-clip">
+        <header className="h-[64px] md:h-[70px] border-b border-[#780000]/12 px-4 md:px-8 flex items-center justify-between bg-[#FBF2E1] shrink-0 sticky top-0 z-20 md:rounded-t-[26px]">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open navigation menu"
+              aria-expanded={mobileMenuOpen}
+              className="md:hidden p-2 -ml-1 rounded-xl bg-[#780000] text-[#FBF2E1] hover:bg-[#5f0000] transition-colors"
+            >
+              <Menu size={18} />
+            </button>
+            <div className="text-xs font-semibold text-[#780000]/70 flex items-center gap-1.5 truncate">
+              <span className="md:hidden font-extrabold text-[#780000]">
+                <span className="text-[#F29AB7]">♥</span> FeelTok
+              </span>
+              <span className="hidden md:inline">FeelTok</span>
+              <span>/</span>
+              <span className="text-[#780000] font-bold truncate">{getPageTitle()}</span>
+            </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3 md:gap-4 shrink-0">
             <Link
               to="/notifications"
               className="relative p-2 text-[#780000] hover:bg-[#F3D4AB]/60 rounded-full transition-colors"
@@ -218,7 +321,7 @@ function Shell() {
           </div>
         </header>
 
-        <main className="flex-1 p-8 max-w-[1240px] w-full mx-auto">
+        <main className="flex-1 p-4 md:p-8 max-w-[1240px] w-full mx-auto">
           <Outlet />
         </main>
       </div>

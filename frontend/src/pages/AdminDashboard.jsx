@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import {
-  Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Check, CheckCircle2,
-  ChevronLeft, ChevronRight, CircleUserRound, Clock3, Eye, FileText, Heart,
-  LayoutDashboard, LogOut, Menu, MessageSquare, MoreHorizontal, Search,
+  Activity, AlertTriangle, Check, CheckCircle2,
+  ChevronLeft, ChevronRight, Clock3, Eye, FileText, Heart,
+  LayoutDashboard, LogOut, Menu, MessageSquare, Search,
   ShieldCheck, ShieldOff, Users, X, RefreshCw
 } from "lucide-react";
 import * as adminService from "../services/adminService";
@@ -33,6 +33,7 @@ export default function AdminDashboard() {
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
   const [mobileNav, setMobileNav] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [toast, setToast] = useState("");
 
   const loadOverview = useCallback(async () => {
@@ -54,7 +55,26 @@ export default function AdminDashboard() {
     catch (err) { setError(err.message || "Could not load admin data. Check that the API and database are running."); }
     finally { setLoading(false); }
   }, [loadOverview, loadUsers, loadContent]);
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        await Promise.all([loadOverview(), loadUsers(), loadContent()]);
+        if (active) setError("");
+      } catch (err) {
+        if (active) setError(err.message || "Could not load admin data. Check that the API and database are running.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [loadOverview, loadUsers, loadContent]);
+  useEffect(() => {
+    if (!mobileNav) return;
+    const onKeyDown = (e) => { if (e.key === "Escape") setMobileNav(false); };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileNav]);
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(""), 2600); return () => clearTimeout(timer); }, [toast]);
 
   const activityRows = useMemo(() => (overview?.recentEmotions || []).map(item => ({
@@ -86,17 +106,193 @@ export default function AdminDashboard() {
     { id: "moderation", label: "Content moderation", icon: ShieldCheck }
   ];
 
-  return <div className="admin-shell">
-    {mobileNav && <button aria-label="Close navigation" className="admin-mobile-scrim" onClick={() => setMobileNav(false)} />}
-    <aside className={`admin-sidebar ${mobileNav ? "admin-sidebar-open" : ""}`}>
-      <div className="admin-brand"><span className="admin-brand-mark"><Heart size={19} fill="currentColor"/></span><div><strong>FeelTOK</strong><small>SUPER ADMIN</small></div><button className="admin-close-nav" onClick={() => setMobileNav(false)}><X size={18}/></button></div>
-      <div className="admin-nav-label">WORKSPACE</div>
-      <nav className="admin-nav">{navItems.map(item => <button key={item.id} onClick={() => { setTab(item.id); setMobileNav(false); }} className={tab === item.id ? "active" : ""}><item.icon size={18}/><span>{item.label}</span>{item.id === "moderation" && overview?.pendingContent > 0 && <b>{overview.pendingContent}</b>}</button>)}</nav>
-      <div className="admin-sidebar-bottom"><div className="admin-secure"><ShieldCheck size={17}/><div><b>Secure workspace</b><small>Administrator access</small></div></div><div className="admin-profile"><div className="admin-avatar">{initials(user?.displayName || user?.name)}</div><div className="min-w-0 flex-1"><b>{user?.displayName || user?.name || "Administrator"}</b><small>Super Admin</small></div><button title="Sign out" onClick={doLogout}><LogOut size={17}/></button></div></div>
+  const renderAdminSidebar = ({ isMobile = false, isCompact = false }) => (
+    <div className="flex flex-col justify-between h-full">
+      <div className="overflow-y-auto pr-0.5">
+        <div className={`flex items-center ${isCompact ? "justify-center flex-col gap-2" : "justify-between"} px-2 py-2 mb-4 border-b border-white/10 pb-3`}>
+          <button
+            type="button"
+            onClick={() => { setTab("overview"); setMobileNav(false); }}
+            className="flex items-center gap-2 text-left"
+            title="FeelTOK Super Admin"
+          >
+            <span className="w-8 h-8 rounded-xl bg-[#FBF2E1] text-[#780000] flex items-center justify-center font-extrabold text-sm shrink-0 shadow-sm">
+              <Heart size={16} fill="#F29AB7" className="text-[#F29AB7]" />
+            </span>
+            {!isCompact && (
+              <span className="leading-tight">
+                <strong className="block text-base font-extrabold tracking-tight text-[#FBF2E1]">FeelTOK</strong>
+                <small className="block text-[9px] font-bold tracking-widest text-[#F3D4AB]/80 uppercase">Super Admin</small>
+              </span>
+            )}
+          </button>
+
+          {isMobile ? (
+            <button
+              type="button"
+              onClick={() => setMobileNav(false)}
+              aria-label="Close admin navigation"
+              className="p-1.5 rounded-lg text-[#FBF2E1]/80 hover:text-[#FBF2E1] hover:bg-white/10"
+            >
+              <X size={18} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setCollapsed((prev) => !prev)}
+              aria-label={isCompact ? "Expand sidebar" : "Collapse sidebar"}
+              title={isCompact ? "Expand sidebar" : "Collapse sidebar"}
+              className="p-1.5 rounded-lg text-[#FBF2E1]/75 hover:text-[#FBF2E1] hover:bg-white/10 transition-colors"
+            >
+              {isCompact ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+            </button>
+          )}
+        </div>
+
+        <div className="mb-4">
+          {!isCompact && (
+            <span className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#F3D4AB]/70">
+              Workspace
+            </span>
+          )}
+          <nav className="mt-1.5 space-y-1">
+            {navItems.map(item => {
+              const Icon = item.icon;
+              const isActive = tab === item.id;
+              const hasPending = item.id === "moderation" && overview?.pendingContent > 0;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  title={isCompact ? item.label : undefined}
+                  onClick={() => { setTab(item.id); setMobileNav(false); }}
+                  className={`relative w-full flex items-center ${isCompact ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2"} text-xs font-semibold rounded-xl transition-all ${
+                    isActive
+                      ? "bg-[#FBF2E1] text-[#780000] shadow-sm"
+                      : "text-[#FBF2E1]/80 hover:bg-white/10 hover:text-[#FBF2E1]"
+                  }`}
+                >
+                  <Icon size={17} className="shrink-0" />
+                  {!isCompact && <span className="flex-1 text-left truncate">{item.label}</span>}
+                  {hasPending && (
+                    isCompact ? (
+                      <span className="absolute top-1.5 right-2.5 w-2 h-2 rounded-full bg-[#F29AB7]" />
+                    ) : (
+                      <span className="min-w-5 h-5 px-1.5 rounded-full bg-[#F29AB7] text-[#780000] text-[10px] font-bold flex items-center justify-center">
+                        {overview.pendingContent}
+                      </span>
+                    )
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="pt-3 border-t border-white/10">
+          <Link
+            to="/dashboard"
+            title={isCompact ? "User Workspace" : undefined}
+            onClick={() => setMobileNav(false)}
+            className={`flex items-center ${isCompact ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2"} text-xs font-semibold rounded-xl text-[#FBF2E1]/80 hover:bg-white/10 hover:text-[#FBF2E1] transition-all`}
+          >
+            <ChevronLeft size={16} className="shrink-0" />
+            {!isCompact && <span className="truncate">Back to FeelTok App</span>}
+          </Link>
+        </div>
+      </div>
+
+      <div className="pt-3 shrink-0">
+        {isCompact ? (
+          <div className="flex flex-col items-center gap-2 pt-2 border-t border-white/10">
+            <div
+              title={user?.displayName || user?.name || "Administrator"}
+              className="w-9 h-9 rounded-full bg-[#FBF2E1] text-[#780000] flex items-center justify-center font-bold text-xs uppercase shadow-sm"
+            >
+              {initials(user?.displayName || user?.name)}
+            </div>
+            <button
+              type="button"
+              onClick={doLogout}
+              className="p-2 rounded-xl text-[#FBF2E1]/75 hover:text-[#FBF2E1] hover:bg-white/10"
+              title="Sign Out"
+              aria-label="Sign Out"
+            >
+              <LogOut size={16} />
+            </button>
+          </div>
+        ) : (
+          <div className="bg-[#FBF2E1] text-[#780000] rounded-2xl p-2.5 flex items-center justify-between gap-2 shadow-sm">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div className="w-8 h-8 rounded-full bg-[#780000] text-[#FBF2E1] flex items-center justify-center font-bold text-xs uppercase shrink-0">
+                {initials(user?.displayName || user?.name)}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-[#780000] truncate">
+                  {user?.displayName || user?.name || "Administrator"}
+                </p>
+                <p className="text-[10px] text-[#780000]/70 truncate">Super Admin</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={doLogout}
+              className="text-[#780000]/70 hover:text-[#780000] p-1.5 rounded-lg hover:bg-[#F3D4AB]/60 shrink-0"
+              title="Sign Out"
+              aria-label="Sign Out"
+            >
+              <LogOut size={15} />
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return <div className="min-h-screen flex bg-[#FBF2E1] md:bg-[#780000] text-[#780000]">
+    <aside className={`hidden md:flex ${collapsed ? "w-[76px]" : "w-[236px]"} shrink-0 flex-col p-3 bg-[#780000] select-none h-screen sticky top-0 transition-[width] duration-200`}>
+      {renderAdminSidebar({ isMobile: false, isCompact: collapsed })}
     </aside>
 
-    <main className="admin-main">
-      <header className="admin-topbar"><button className="admin-menu-button" onClick={() => setMobileNav(true)}><Menu size={20}/></button><div className="admin-breadcrumb">FeelTOK <span>/</span> <b>{navItems.find(item => item.id === tab)?.label}</b></div><div className="flex items-center gap-3"><span className="admin-live-dot"/> <span className="hidden sm:inline text-xs font-semibold text-slate-500">ADMIN WORKSPACE</span><button className="admin-refresh" onClick={refresh} title="Refresh data"><RefreshCw size={16}/></button></div></header>
+    {mobileNav && (
+      <div className="fixed inset-0 z-50 md:hidden flex">
+        <button
+          type="button"
+          aria-label="Close navigation backdrop"
+          onClick={() => setMobileNav(false)}
+          className="fixed inset-0 bg-black/40 backdrop-blur-[1px]"
+        />
+        <aside aria-label="Mobile admin navigation" className="relative w-[264px] max-w-[84vw] h-full bg-[#780000] p-3.5 shadow-2xl select-none z-10">
+          {renderAdminSidebar({ isMobile: true, isCompact: false })}
+        </aside>
+      </div>
+    )}
+
+    <main className="flex-1 flex flex-col min-w-0 bg-[#FBF2E1] md:my-2 md:mr-2 md:rounded-[26px] md:shadow-xl overflow-x-clip">
+      <header className="h-[64px] md:h-[70px] border-b border-[#780000]/12 px-4 md:px-8 flex items-center justify-between bg-[#FBF2E1] shrink-0 sticky top-0 z-20 md:rounded-t-[26px]">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => setMobileNav(true)}
+            aria-label="Open navigation menu"
+            className="md:hidden p-2 -ml-1 rounded-xl bg-[#780000] text-[#FBF2E1] hover:bg-[#5f0000] transition-colors"
+          >
+            <Menu size={18} />
+          </button>
+          <div className="text-xs font-semibold text-[#780000]/70 flex items-center gap-1.5 truncate">
+            <span>FeelTOK Admin</span>
+            <span>/</span>
+            <b className="text-[#780000] truncate">{navItems.find(item => item.id === tab)?.label}</b>
+          </div>
+        </div>
+        <div className="flex items-center gap-3 shrink-0">
+          <span className="admin-live-dot" />
+          <span className="hidden sm:inline text-[11px] font-bold tracking-wider text-[#780000]/70">ADMIN WORKSPACE</span>
+          <button className="admin-refresh" onClick={refresh} title="Refresh data" aria-label="Refresh data">
+            <RefreshCw size={16} />
+          </button>
+        </div>
+      </header>
       <div className="admin-content">
         <div className="admin-heading-row"><div><p className="admin-eyebrow">FEELTOK ADMINISTRATION</p><h1>{tab === "overview" ? "Dashboard overview" : tab === "users" ? "User management" : "Content moderation"}</h1><p className="admin-subtitle">{tab === "overview" ? "A clear view of your community and platform activity." : tab === "users" ? "Review registered members and manage account access." : "Review community content and take moderation actions."}</p></div><div className="admin-date"><Clock3 size={15}/>{new Date().toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</div></div>
         {error && <div className="admin-error"><AlertTriangle size={18}/><div><b>Unable to load live data</b><p>{error}</p><small>Confirm the backend is running and your signed-in account has the admin role.</small></div><button onClick={refresh}>Retry</button></div>}
