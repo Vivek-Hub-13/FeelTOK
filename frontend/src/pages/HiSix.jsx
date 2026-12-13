@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import EmotionCharacter from "../components/EmotionCharacter";
+import EmotionsBlock from "../components/EmotionsBlock";
 import { HI_SIX } from "../utils/emotionConstants";
 import { Check, Send } from "lucide-react";
 import * as emotionService from "../services/emotionService";
@@ -7,9 +9,14 @@ import { toUiEmotionType } from "../utils/emotionUtils";
 import RecipientSearch from "../components/RecipientSearch";
 
 export default function HiSix() {
-  const [selectedEmotion, setSelectedEmotion] = useState("love");
+  const [searchParams] = useSearchParams();
+  const paramEmotion = searchParams.get("emotion");
+  const paramMessage = searchParams.get("message") || "";
+  const initialEmotion = HI_SIX.some((x) => x.id === paramEmotion) ? paramEmotion : "love";
+
+  const [selectedEmotion, setSelectedEmotion] = useState(initialEmotion);
   const [recipient, setRecipient] = useState(null);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(paramMessage);
   const [feedback, setFeedback] = useState(null);
   const [saveError, setSaveError] = useState("");
   const [isSending, setIsSending] = useState(false);
@@ -185,9 +192,24 @@ export default function HiSix() {
         </div>
       </div>
 
+      {/* Emotions Block supporting positive expression */}
+      <EmotionsBlock
+        compact
+        initialEmotion={selectedEmotion}
+        onUsePrompt={(emotionId, promptText) => {
+          setSelectedEmotion(emotionId);
+          setMessage(promptText);
+        }}
+      />
+
       {/* Real Activity History */}
       <div className="space-y-4 pt-4 border-t border-[#780000]/15">
-        <h3 className="text-base font-bold text-[#780000]">Your recorded activities</h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-base font-bold text-[#780000]">Your recorded activities</h3>
+          <Link to="/timeline" className="text-xs font-bold text-[#780000] hover:underline">
+            View chronological timeline →
+          </Link>
+        </div>
         {isLoadingHistory ? (
           <p className="text-xs text-[#780000]/60">Loading activities...</p>
         ) : historyError ? (
