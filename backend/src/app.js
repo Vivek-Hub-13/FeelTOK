@@ -12,6 +12,8 @@ import userRoutes from './routes/userRoutes.js'
 import notificationRoutes from './routes/notificationRoutes.js'
 import groupRoutes from './routes/groupRoutes.js'
 import adminRoutes from './routes/adminRoutes.js'
+import storyRoutes from './routes/storyRoutes.js'
+import emotionBlockRoutes from './routes/emotionBlockRoutes.js'
 
 validateAuthConfig()
 const app = express()
@@ -39,6 +41,8 @@ app.use('/api/users', userRoutes)
 app.use('/api/notifications', notificationRoutes)
 app.use('/api/groups', groupRoutes)
 app.use('/api/admin', adminRoutes)
+app.use('/api/stories', storyRoutes)
+app.use('/api/emotion-blocks', emotionBlockRoutes)
 
 app.get('/', (req, res) => {
     res.json({
